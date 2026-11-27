@@ -1,0 +1,204 @@
+"""Etapa 3: recomposición del PDF con el texto traducido."""
+import json
+import time
+from pathlib import Path
+
+import pymupdf
+
+from .atoms import OriginalFonts, badge_line_baseline, badge_width, draw_badge, draw_glyph, draw_path_text, hex_to_rgb, remove_badges
+from .extract import open_pdf
+from .fonts import FontMap
+from .layout import FontSet, fit, strip_markup
+from .progress import progress, warning
+from .rawtext import RawGlyphWriter
+
+def load_json(path, default=None):
+    p = Path(path)
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    return default
+
+
+def unit_text(unit, translations):
+    """Texto a componer: la traducción si existe; si no, el original (aún sin traducir)."""
+    t = (translations or {}).get(unit["id"])
+    if t is not None and t.get("status") == "keep":
+        return None
+    if t is not None and t.get("text"):
+        return t["text"]
+    return unit["source_text"]
+
+
+def effective_translate(unit, translations):
+    t = (translations or {}).get(unit["id"])
+    if t is not None:
+        if t.get("status") == "keep":
+            return False
+        if t.get("force_translate"):
+            return True
+    return unit["translate"]
+
+
+def render(job_dir, fm=None, out_name="out.pdf"):
+    t0 = time.time()
+    job = Path(job_dir)
+    ir = load_json(job / "ir.json")
+    if ir is None:
+        raise FileNotFoundError("Falta ir.json: ejecuta primero 'extract'.")
+    tr_doc = load_json(job / "translations.json", {}) or {}
+    translations = tr_doc.get("units", {})
+    overrides = tr_doc.get("overrides", {})
+    fm = fm or FontMap()
+    doc = open_pdf(job / "input.pdf")
+    oc = ir.get("text_ocg") or 0
+    ofonts = OriginalFonts(doc)
+    metrics = ir.get("font_metrics", {})
+    report = {"units": {}, "pages": {}, "summary": {}}
+    for pinfo in ir["pages"]:
+        pno = pinfo["index"]
+        page = doc[pno - 1]
+        progress("render", pno, len(ir["pages"]), f"Maquetando página {pno}")
+        if page.rotation:
+            page.remove_rotation()
+        units = [u for u in pinfo["units"] if effective_translate(u, translations)]
+        atoms = {a["id"]: a for a in pinfo.get("atoms", [])}
+        # 1) redacción del texto original (solo texto; imágenes y vectores intactos)
+        for u in units:
+            for r in u["redact_rects"]:
+                page.add_redact_annot(pymupdf.Rect(r), fill=False)
+        if units:
+            page.apply_redactions(
+                images=pymupdf.PDF_REDACT_IMAGE_NONE,
+                graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                text=pymupdf.PDF_REDACT_TEXT_REMOVE,
+            )
+        # 2) insignias de unidades traducidas: retirar originales
+        moving = [atoms[a] for u in units for a in u.get("atoms", []) if a in atoms and u["kind"] != "path"]
+        placed = set()
+        raw = RawGlyphWriter(doc, page)
+        try:
+            remove_badges(page, [a for a in moving if a["type"] == "badge"])
+        except Exception as e:  # no bloquear la página
+            warning(f"No se pudieron retirar insignias en p.{pno}: {e}")
+            moving = []
+        # 3) composición
+        writers = {}
+        for u in units:
+            text = unit_text(u, translations)
+            if text is None:
+                continue
+            ov = overrides.get(u["id"], {})
+            # desplazamiento manual de la caja (pt), elegido arrastrándola en la interfaz
+            dx = float(ov.get("dx") or 0)
+            dy = float(ov.get("dy") or 0)
+            if u["kind"] == "path":
+                info = draw_path_text(page, u, text, fm, oc, offset=(dx, dy))
+                b = u["bbox"]
+                report["units"][u["id"]] = {"id": u["id"], "status": "ok" if info else "skipped", "font_scale": (info or {}).get("scale", 1), "needs_shorten": False,
+                                            "out_bbox": [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], "offset": [dx, dy], "chars": len(strip_markup(text))}
+                continue
+            st = dict(u["style"])
+            if ov.get("size"):
+                st["size"] = float(ov["size"])
+            if ov.get("align"):
+                st["align"] = ov["align"]
+            uu = dict(u, style=st)
+            font_name = ov.get("font") or st["font"]
+            fs = FontSet(fm, font_name, st.get("weight", "bold" if st["bold"] else "regular"), st["italic"])
+            aw = {}
+            for aid in u.get("atoms", []):
+                a = atoms.get(aid)
+                if a:
+                    aw[aid.split("-")[-1]] = badge_width(a)
+            # corrección de métrica a media fuerza (evita deformar la altura de la letra)
+            k = 1.0 if ov.get("size") else 1 + (metrics.get(st["font"], 1.0) - 1) * 0.5
+            lay, rep = fit(uu, text, fs, k, aw)
+            if dx or dy:
+                for ln in lay.lines:
+                    ln["y"] += dy
+                    ln["x"] += dx
+                    ln["runs"] = [(x + dx, t, rel, f) for x, t, rel, f in ln["runs"]]
+                    ln["atoms"] = [(m, x + dx, w) for m, x, w in ln["atoms"]]
+                if rep.get("out_bbox"):
+                    b = rep["out_bbox"]
+                    rep["out_bbox"] = [round(b[0] + dx, 1), round(b[1] + dy, 1), round(b[2] + dx, 1), round(b[3] + dy, 1)]
+            rep["offset"] = [dx, dy]
+            report["units"][u["id"]] = rep
+            color = ov.get("color") or st["color"]
+            tw = writers.get(color)
+            if tw is None:
+                tw = writers[color] = pymupdf.TextWriter(page.rect)
+            for ln in lay.lines:
+                for x, txt, rel, font in ln["runs"]:
+                    if txt.strip():
+                        if lay.tracking:
+                            cx = x
+                            for ch in txt:
+                                tw.append((cx, ln["y"]), ch, font=font, fontsize=lay.size)
+                                cx += font.text_length(ch, fontsize=lay.size) + lay.tracking * lay.size
+                        else:
+                            tw.append((x, ln["y"]), txt, font=font, fontsize=lay.size)
+                for marker, ax, _ in ln["atoms"]:
+                    aid = f"p{pno}-{marker}"
+                    a = atoms.get(aid)
+                    if a and aid not in placed and any(m["id"] == aid for m in moving):
+                        try:
+                            if a["type"] == "badge":
+                                draw_badge(page, a, ax, ln["y"], badge_line_baseline(u, a), fm, oc, ofonts, raw)
+                            else:
+                                draw_glyph(page, a, ax, ln["y"], badge_line_baseline(u, a), fm, ofonts, oc, raw)
+                            placed.add(aid)
+                        except Exception as e:
+                            warning(f"Elemento inline {aid} no reubicado: {e}")
+                            rep.setdefault("warnings", []).append("atom_unmoved")
+        # elementos inline cuyo marcador se perdió en la traducción: se dibujan en su sitio original
+        for a in moving:
+            if a["id"] in placed:
+                continue
+            try:
+                ob = a["origin"][1]
+                if a["type"] == "badge":
+                    draw_badge(page, a, a["shape"]["rect"][0] - 0.5, ob, ob, fm, oc, ofonts, raw)
+                else:
+                    draw_glyph(page, a, a["origin"][0], ob, ob, fm, ofonts, oc, raw)
+                owner = next((u["id"] for u in units if a["id"] in u.get("atoms", [])), None)
+                if owner and owner in report["units"]:
+                    report["units"][owner].setdefault("warnings", []).append("atom_missing_marker")
+            except Exception as e:
+                warning(f"Elemento inline {a['id']} perdido: {e}")
+        for color, tw in writers.items():
+            tw.write_text(page, color=hex_to_rgb(color), oc=oc)
+        raw.commit()
+        report["pages"][pno] = {"units": len(units)}
+    try:
+        doc.subset_fonts()
+    except Exception as e:
+        warning(f"No se pudo crear subconjunto de fuentes: {e}")
+    meta = doc.metadata or {}
+    lang = "es-419"  # destino fijo: español latinoamericano
+    meta["title"] = (meta.get("title") or Path(ir["source"]["filename"]).stem) + f" ({lang})"
+    meta["producer"] = "PDF Translater (PyMuPDF)"
+    try:
+        doc.set_metadata(meta)
+        doc.xref_set_key(doc.pdf_catalog(), "Lang", pymupdf.get_pdf_str(lang))
+    except Exception:
+        pass
+    out = job / out_name
+    tmp = job / (out_name + ".tmp")
+    doc.save(tmp, garbage=3, deflate=True)
+    doc.close()
+    tmp.replace(out)
+    vals = list(report["units"].values())
+    report["summary"] = {
+        "units": len(vals),
+        "ok": sum(1 for v in vals if v["status"] == "ok"),
+        "tight": sum(1 for v in vals if v["status"] == "tight"),
+        "shrunk": sum(1 for v in vals if v["status"] == "shrunk"),
+        "overflow": sum(1 for v in vals if v["status"] == "overflow"),
+        "needs_shorten": [v["id"] for v in vals if v.get("needs_shorten")],
+        "min_font_scale": min([v.get("font_scale", 1) for v in vals] or [1]),
+        "seconds": round(time.time() - t0, 2),
+        "bytes": out.stat().st_size,
+    }
+    (job / "render_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    return report

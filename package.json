@@ -1,0 +1,27 @@
+{
+  "name": "pdf-translater",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Traductor de reglamentos de juegos de mesa en PDF conservando la maquetaci\u00f3n",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "concurrently -k -n server,client -c blue,magenta \"npm:dev -w server\" \"npm:dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server && npm run test:py",
+    "test:py": "node scripts/run-pytest.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "e2e": "node tests/e2e/browser.e2e.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,106 @@
+"""CLI: python -m pdftr <comando> --job <dir>. Progreso en JSON-lines por stdout."""
+import argparse
+import shutil
+import sys
+import traceback
+from pathlib import Path
+
+from .progress import emit
+
+
+def cmd_extract(a):
+    from .extract import extract
+    job = Path(a.job)
+    ir = extract(job / "input.pdf", job)
+    emit("done", stage="extract", stats=ir["stats"], pages=ir["source"]["pages"])
+
+
+def cmd_render(a):
+    from .render import render
+    rep = render(a.job)
+    emit("done", stage="render", summary=rep["summary"])
+
+
+def cmd_preview(a):
+    from .preview import previews
+    files = previews(a.job, a.variant, a.pages, a.dpi)
+    emit("done", stage="preview", files=files)
+
+
+def cmd_qa(a):
+    from .qa import run_qa
+    rep = run_qa(a.job, ocr=not a.no_ocr)
+    emit("done", stage="qa", summary=rep["summary"])
+
+
+def cmd_fit(a):
+    """Mide cómo cabe un texto en su caja (sin generar el PDF)."""
+    import json
+    from pathlib import Path
+    from .atoms import badge_width
+    from .fonts import FontMap
+    from .layout import FontSet, fit
+    job = Path(a.job)
+    ir = json.loads((job / "ir.json").read_text(encoding="utf-8"))
+    req = json.loads(sys.stdin.read() or "{}")
+    fm = FontMap()
+    out = {}
+    for item in req.get("items", []):
+        uid = item.get("id")
+        page = next((p for p in ir["pages"] for u in p["units"] if u["id"] == uid), None)
+        unit = next((u for u in page["units"] if u["id"] == uid), None) if page else None
+        if unit is None or unit.get("kind") == "path":
+            out[uid] = None
+            continue
+        st = dict(unit["style"])
+        ov = item.get("override") or {}
+        if ov.get("size"):
+            st["size"] = float(ov["size"])
+        if ov.get("align"):
+            st["align"] = ov["align"]
+        fs = FontSet(fm, ov.get("font") or st["font"], st.get("weight", "regular"), st["italic"])
+        atoms = {x["id"]: x for x in page.get("atoms", [])}
+        aw = {aid.split("-")[-1]: badge_width(atoms[aid]) for aid in unit.get("atoms", []) if aid in atoms}
+        k = 1.0 if ov.get("size") else 1 + (ir.get("font_metrics", {}).get(st["font"], 1.0) - 1) * 0.5
+        text = item.get("text") or unit["source_text"]
+        _, rep = fit(dict(unit, style=st), text, fs, k, aw)
+        out[uid] = rep
+    emit("done", stage="fit", units=out)
+
+
+def cmd_fonts_check(a):
+    from .fonts import FontMap
+    rep = FontMap().check_coverage()
+    emit("done", stage="fonts-check", report=rep, ok=all(v.get("ok") for v in rep.values()))
+
+
+def cmd_info(a):
+    import pymupdf
+    emit("done", stage="info", pymupdf=pymupdf.__version__, python=sys.version.split()[0],
+         tesseract=bool(shutil.which("tesseract")), qpdf=bool(shutil.which("qpdf")))
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="pdftr")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("extract"); s.add_argument("--job", required=True); s.set_defaults(fn=cmd_extract)
+    s = sub.add_parser("render"); s.add_argument("--job", required=True); s.set_defaults(fn=cmd_render)
+    s = sub.add_parser("preview"); s.add_argument("--job", required=True)
+    s.add_argument("--variant", choices=["orig", "out"], default="out")
+    s.add_argument("--pages", default="all"); s.add_argument("--dpi", default="80")
+    s.set_defaults(fn=cmd_preview)
+    s = sub.add_parser("qa"); s.add_argument("--job", required=True); s.add_argument("--no-ocr", action="store_true")
+    s.set_defaults(fn=cmd_qa)
+    s = sub.add_parser("fit"); s.add_argument("--job", required=True); s.set_defaults(fn=cmd_fit)
+    s = sub.add_parser("fonts-check"); s.set_defaults(fn=cmd_fonts_check)
+    s = sub.add_parser("info"); s.set_defaults(fn=cmd_info)
+    a = p.parse_args(argv)
+    try:
+        a.fn(a)
+    except Exception as e:
+        emit("error", message=str(e), trace=traceback.format_exc(limit=4))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

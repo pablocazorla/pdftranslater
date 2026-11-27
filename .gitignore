@@ -1,0 +1,9 @@
+node_modules/
+client/dist/
+data/
+.env
+python/.venv/
+python/*.egg-info/
+__pycache__/
+.pytest_cache/
+*.tmp

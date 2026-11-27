@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/400-italic.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+@theme {
+  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-cond: "Barlow Condensed", "Barlow", ui-sans-serif, sans-serif;
+
+  --color-paper: #e8edf1;
+  --color-sheet: #f8fafb;
+  --color-ink: #1b2440;
+  --color-ink-soft: #4d5873;
+  --color-rule: #c3ccd6;
+  --color-table: #3a4658;
+  --color-table-deep: #2c3647;
+  --color-proof: #c4122f;
+  --color-proof-soft: #f6d7dc;
+  --color-tight: #c98a00;
+  --color-good: #2e7a4e;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-proof);
+  outline-offset: 2px;
+}
+
+/* Marcas de corte de imprenta alrededor de una hoja */
+.crop {
+  position: relative;
+}
+.crop::before,
+.crop::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) top left / 10px 1px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) top left / 1px 10px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) top right / 10px 1px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) top right / 1px 10px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) bottom left / 10px 1px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) bottom left / 1px 10px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) bottom right / 10px 1px no-repeat,
+    linear-gradient(var(--crop-color, currentColor), var(--crop-color, currentColor)) bottom right / 1px 10px no-repeat;
+}
+.crop::after {
+  display: none;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-rule) transparent;
+}
+
+/* Visor de páginas: barras de desplazamiento siempre visibles y fáciles de agarrar */
+.scroll-viewer {
+  scrollbar-width: auto;
+  scrollbar-color: rgba(255, 255, 255, 0.55) rgba(0, 0, 0, 0.22);
+  scrollbar-gutter: stable;
+}
+.scroll-viewer.can-pan {
+  cursor: grab;
+}
+.scroll-viewer.panning,
+.scroll-viewer.panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

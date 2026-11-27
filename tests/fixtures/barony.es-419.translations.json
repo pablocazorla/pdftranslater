@@ -1,0 +1,1414 @@
+{
+ "target_lang": "es-419",
+ "register": "tu",
+ "model": "claude-opus-5-5 (manual)",
+ "units": {
+  "p1-u01": {
+   "text": "Reglamento",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u01": {
+   "text": "Barony - Edición Real",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u02": {
+   "text": "⟦a1⟧ 2-5 jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u03": {
+   "text": "⟦a2⟧ Edad 14+",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u04": {
+   "text": "⟦a3⟧ 60 min",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u05": {
+   "text": "Cada jugador debe conquistar territorios construyendo y protegiendo aldeas, fortalezas y ciudades. Cuando al menos un jugador se convierte en Duque (o Duquesa), el jugador con más puntos de victoria es coronado Rey (o Reina) ¡y gana la partida!",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u06": {
+   "text": "Objetivo del juego",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u07": {
+   "text": "En los confines más remotos del Imperio, cinco barones luchan por el poder.",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u08": {
+   "text": "Con sus ejércitos de caballeros, amplían sus territorios y construyen aldeas, fortalezas y ciudades.",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u09": {
+   "text": "Al final de esta lucha, uno de ellos será nombrado Soberano de Todos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u10": {
+   "text": "Nota: los componentes marcados con * solo se necesitan para los módulos de expansión, que se explican al final de este reglamento. Déjalos en la caja en tu primera partida. También deben quedar en la caja en tu primera partida cinco de las losetas de terreno (las que muestran Lugares misteriosos morados), que se explican más adelante.",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u11": {
+   "text": "Componentes",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u12": {
+   "text": "50 losetas de terreno",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u13": {
+   "text": "1 tablero de puntuación",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u14": {
+   "text": "100 fichas de recurso",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u15": {
+   "text": "30 fichas de magia *",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u16": {
+   "text": "24 cartas de héroe *",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u17": {
+   "text": "9 losetas de hechizo *",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u18": {
+   "text": "35 caballeros",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u19": {
+   "text": "(7 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u20": {
+   "text": "25 ciudades",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u21": {
+   "text": "(5 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u22": {
+   "text": "10 fortalezas",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u23": {
+   "text": "(2 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u24": {
+   "text": "70 aldeas",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u25": {
+   "text": "(14 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u26": {
+   "text": "5 marcadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u27": {
+   "text": "(1 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u28": {
+   "text": "1 ficha de jugador inicial",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u29": {
+   "text": "25 fichas de control*",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u30": {
+   "text": "(5 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u31": {
+   "text": "5 hojas de jugador",
+   "status": "auto",
+   "notes": []
+  },
+  "p2-u32": {
+   "text": "(1 por jugador)",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u01": {
+   "text": "Conceptos importantes del juego",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u02": {
+   "text": "Las losetas de terreno",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u03": {
+   "text": "Las losetas de terreno se usan para formar el tablero <i>(ver Preparación de la partida, página 4)</i>. Cada partida será un poco distinta porque el tablero puede montarse de forma diferente cada vez. Cada loseta de terreno está formada por 3 hexágonos independientes. Cada hexágono representa un espacio del tablero y contiene uno de los cinco tipos de terreno: montañas, bosques, llanuras, campos o lagos. (Los lugares misteriosos solo se usan con la expansión Hechicería; se explican más adelante en el reglamento y no se incluyen aquí.) Cada tipo de terreno, salvo el lago, está asociado a un tipo de ficha de recurso <i>(ver página 6).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u04": {
+   "text": "Las piezas de los jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u05": {
+   "text": "Cada jugador empieza la partida con 3 ciudades y 2 caballeros en el tablero (como se explica en Preparación de la partida, página 4). Las demás piezas empiezan fuera del tablero, en la reserva personal de cada jugador. Cada pieza se construye o recluta de forma distinta y tiene capacidades y efectos diferentes, como se resume a continuación. (Es un resumen de consulta rápida: las acciones y efectos se explican más adelante.)",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u06": {
+   "text": "Montañas",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u07": {
+   "text": "Si un jugador tiene una pieza de cualquier tipo en un espacio de montaña, ninguna pieza de otro jugador puede entrar en ese espacio ni atravesarlo.",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u08": {
+   "text": "Caballeros",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u09": {
+   "text": "Reclutamiento:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u10": {
+   "text": "Los caballeros se reclutan en una ciudad. <i>Ver Acción A: Reclutar (p.5).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u11": {
+   "text": "Acción - Movimiento:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u12": {
+   "text": "Los caballeros se mueven de un espacio a otro para reclamar territorio, atacar o defender. Ver Acción B: Mover (p.5).",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u13": {
+   "text": "Construcción:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u14": {
+   "text": "Un caballero puede reemplazarse por una aldea o una fortaleza. Ver Acción C: Construir (p.6).",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u15": {
+   "text": "Defensa:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u16": {
+   "text": "Un caballero puede ser destruido por dos piezas rivales del mismo color.",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u17": {
+   "text": "Fortalezas",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u18": {
+   "text": "Construcción:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u19": {
+   "text": "Un jugador puede reemplazar uno de sus caballeros del tablero por una nueva fortaleza. <i>Ver Acción C: Reclutar (p.5).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u20": {
+   "text": "Defensa:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u21": {
+   "text": "Un espacio ocupado por una fortaleza es inaccesible para los caballeros rivales.",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u22": {
+   "text": "Aldeas",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u23": {
+   "text": "Construcción:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u24": {
+   "text": "Un jugador puede reemplazar uno de sus caballeros del tablero por una nueva aldea. <i>Ver Acción C: Construir (p.6).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u25": {
+   "text": "Acción - Nueva ciudad:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u26": {
+   "text": "Una aldea puede convertirse en ciudad. <i>Ver Acción D: Nueva ciudad (p.6).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u27": {
+   "text": "Defensa:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u28": {
+   "text": "Una aldea puede ser destruida por dos caballeros rivales del mismo color <i>(p.5).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u29": {
+   "text": "Ciudades",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u30": {
+   "text": "Construcción:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u31": {
+   "text": "Una aldea puede convertirse en una nueva ciudad. Cada nueva ciudad otorga al jugador 10 puntos de victoria. <i>Ver Acción D: Nueva ciudad (p.6).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u32": {
+   "text": "Defensa:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u33": {
+   "text": "Un espacio ocupado por una ciudad es inaccesible para los caballeros rivales.",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u34": {
+   "text": "Acción - Reclutamiento:",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u35": {
+   "text": "Los caballeros se reclutan en las ciudades. <i>Ver Acción A: Reclutar (p.5).</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u36": {
+   "text": "Llanuras y campos",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u37": {
+   "text": "Son los territorios más prósperos. Los recursos que se obtienen de llanuras y campos facilitan subir de rango al realizar la acción «Título nobiliario» (ver página 7).",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u38": {
+   "text": "Bosques",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u39": {
+   "text": "No se puede colocar ni construir ninguna ciudad en un espacio de bosque.",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u40": {
+   "text": "Lagos",
+   "status": "auto",
+   "notes": []
+  },
+  "p3-u41": {
+   "text": "Ningún tipo de pieza puede atravesar ni ocupar un espacio de lago durante la partida. Funciona como una barrera.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u01": {
+   "text": "<b>1.</b> Toma 9 losetas de terreno al azar por jugador y colócalas al azar para formar el tablero ⟦a1⟧ . Las losetas sobrantes y las que muestran lugares misteriosos morados se dejan en la caja. La forma del tablero la deciden los jugadores. Se permiten formas distintas, pero en tu primera partida forma un tablero aproximadamente igual de ancho que de alto.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u02": {
+   "text": "<b>2.</b> Coloca todas las fichas de recurso junto al tablero ⟦a2⟧ . Forman la reserva general de todos los jugadores.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u03": {
+   "text": "<b>3.</b> Cada jugador elige un color y coloca delante de sí las piezas correspondientes: 5 ciudades, 2 fortalezas, 7 caballeros y 14 aldeas ⟦a3⟧ , además de una hoja de referencia ⟦a4⟧ .",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u04": {
+   "text": "<b>4.</b> Coloca los marcadores de puntuación de los jugadores en el espacio 0 del tablero de puntuación ⟦a5⟧ .",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u05": {
+   "text": "<b>5.</b> El jugador más joven elige quién empieza (puede elegirse a sí mismo). El jugador inicial toma la ficha de jugador inicial ⟦a6⟧ . El orden de turno sigue el sentido de las agujas del reloj, empezando por este jugador.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u06": {
+   "text": "<b>6.</b> Antes de empezar, cada jugador coloca 3 de sus ciudades y 3 de sus caballeros en el tablero ⟦a7⟧ .",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u07": {
+   "text": "Preparación",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u08": {
+   "text": "Colocación de las primeras ciudades y caballeros",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u09": {
+   "text": "Tras examinar el tablero un momento, el jugador inicial coloca una ciudad y un caballero en un mismo espacio de su elección. Después, en el sentido de las agujas del reloj, cada uno de los demás jugadores hace lo mismo, excepto el último, que coloca tres ciudades y tres caballeros en lugar de uno (en tres espacios distintos). Luego, en sentido contrario a las agujas del reloj, cada uno de los demás jugadores coloca dos ciudades y dos caballeros en dos espacios distintos de su elección. Así, la partida empieza con cada jugador ocupando tres espacios del tablero, cada uno con una de sus ciudades y un caballero. Las piezas restantes se mantienen fuera del tablero, en la reserva personal de cada jugador.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u10": {
+   "text": "Nunca se permiten ciudades (ni caballeros) en espacios de lago.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u11": {
+   "text": "No se permiten ciudades en espacios de bosque.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u12": {
+   "text": "No se puede colocar una ciudad en el mismo espacio que otra ciudad, ni en un espacio adyacente a otra ciudad.",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u13": {
+   "text": "Al elegir un espacio para colocar una ciudad (y un caballero), recuerda estas restricciones:",
+   "status": "auto",
+   "notes": []
+  },
+  "p4-u92": {
+   "text": "Ejemplo de preparación para 3 jugadores.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u01": {
+   "text": "⟦a1⟧ Reclutar",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u02": {
+   "text": "El jugador elige una de sus ciudades del tablero y coloca hasta 2 caballeros de su reserva personal en el mismo espacio que la ciudad. Si el espacio de la ciudad es adyacente a uno o más lagos, puede colocar hasta 3 caballeros.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u03": {
+   "text": "No hay límite al número de caballeros de un color que puede haber en un espacio con una ciudad del mismo jugador.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u04": {
+   "text": "Si un jugador no tiene caballeros en su reserva, no puede realizar la acción Reclutar.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u05": {
+   "text": "Cómo se juega",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u06": {
+   "text": "La partida es una sucesión de turnos en el sentido de las agujas del reloj, empezando por el jugador inicial.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u07": {
+   "text": "En su turno, cada jugador realiza una sola de estas seis acciones:",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u08": {
+   "text": "⟦a2⟧ Reclutar",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u09": {
+   "text": "⟦a3⟧ Mover",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u10": {
+   "text": "⟦a4⟧ Construir",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u11": {
+   "text": "⟦a5⟧ Nueva ciudad",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u12": {
+   "text": "⟦a6⟧ Expedición",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u13": {
+   "text": "⟦a7⟧ Título nobiliario",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u14": {
+   "text": "Un espacio de montaña con una pieza rival",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u15": {
+   "text": "⟦a8⟧ Coexistencia y conflicto:",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u16": {
+   "text": "⟦a9⟧ En un mismo espacio pueden coexistir caballeros de distintos jugadores siempre que ningún jugador tenga más de un caballero y/o aldea en ese espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u17": {
+   "text": "⟦a10⟧ Si un jugador que ya tiene un caballero y/o una aldea en un espacio mueve allí otro caballero (y pasa a tener 2 caballeros, o 1 caballero y 1 aldea), todos los caballeros y aldeas rivales de ese espacio son derrotados y se retiran del tablero. Las piezas derrotadas vuelven a la reserva de sus dueños.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u18": {
+   "text": "<b>Importante:</b> Cuando un jugador derrota una aldea rival, toma una ficha de recurso (ver página 6) de la reserva del jugador atacado y la pone en su propia reserva. El atacante elige qué ficha toma. Si el jugador atacado no tiene fichas de recurso, no se toma nada (destruir un caballero rival no da ninguna ficha de recurso).",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u19": {
+   "text": "Un caballero no puede moverse a estos espacios:",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u20": {
+   "text": "⟦a11⟧ Mover",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u21": {
+   "text": "El jugador mueve 1 o 2 de sus caballeros a espacios adyacentes. Los dos movimientos son independientes (los espacios de origen y destino pueden ser distintos), pero un mismo caballero no puede moverse dos veces.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u22": {
+   "text": "No hay límite al número de caballeros del mismo color que puede haber en un mismo espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u23": {
+   "text": "Siempre que se muevan caballeros deben cumplirse estas reglas de movimiento (también resumidas en las hojas de referencia).",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u24": {
+   "text": "Un espacio de lago",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u25": {
+   "text": "Un espacio con una ciudad o fortaleza rival",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u26": {
+   "text": "Un espacio con al menos 2 piezas de un mismo rival (2 caballeros, o 1 caballero y 1 aldea)",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u27": {
+   "text": "La ciudad roja es adyacente a un lago, así que el jugador rojo recluta 3 caballeros.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u28": {
+   "text": "El caballero verde solo puede moverse a uno de los dos espacios que indican las flechas.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u29": {
+   "text": "a) El jugador amarillo mueve un caballero a un espacio que ya contiene un caballero amarillo, un caballero rojo y una aldea azul.",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u30": {
+   "text": "b) Los 2 caballeros amarillos derrotan al caballero y la aldea rivales. El amarillo toma una ficha de recurso del jugador azul (cuya aldea fue derrotada).",
+   "status": "auto",
+   "notes": []
+  },
+  "p5-u31": {
+   "text": "El jugador azul mueve 2 caballeros.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u01": {
+   "text": "⟦a1⟧ Construir",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u02": {
+   "text": "El jugador reemplaza cualquiera (¡o todos!) de sus caballeros del tablero por una aldea o fortaleza de su reserva personal. Los caballeros reemplazados vuelven a su reserva.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u03": {
+   "text": "Por cada construcción, el jugador obtiene de inmediato 1 ficha de recurso del tipo de terreno del espacio donde construyó la aldea o fortaleza.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u04": {
+   "text": "Siempre que se realice esta acción deben cumplirse estas reglas de construcción (también resumidas en las hojas de referencia).",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u05": {
+   "text": "No puedes construir...",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u06": {
+   "text": "Fichas de recurso:",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u07": {
+   "text": "Si hay un caballero rival en el espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u08": {
+   "text": "<b>Notas:</b> Si hay 2 caballeros del mismo color en un espacio, solo se reemplaza uno de ellos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u09": {
+   "text": "Los edificios están limitados a los que haya en las reservas. Si a un jugador no le quedan fortalezas ni aldeas, no puede construir más. No puedes retirar del tablero un edificio ya construido solo para volver a construirlo en otro lugar.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u10": {
+   "text": "Las montañas, los bosques, las llanuras y los campos dan al jugador la ficha de recurso correspondiente al realizar la Acción C: Construir. Cada uno de los 4 tipos de ficha vale unos puntos que pueden gastarse en la Acción E: Título nobiliario (el número dorado) o conservarse y sumarse a la puntuación al final de la partida (el número plateado).",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u11": {
+   "text": "⟦a2⟧ Nueva ciudad",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u12": {
+   "text": "El jugador reemplaza una de sus aldeas del tablero por una ciudad de su reserva y devuelve la aldea reemplazada a su reserva.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u13": {
+   "text": "Al construir una nueva ciudad, el jugador obtiene de inmediato 10 puntos de victoria y debe bajar su marcador de puntuación un espacio en el tablero de puntuación.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u14": {
+   "text": "Nota: si a un jugador no le quedan ciudades en su reserva, no puede realizar esta acción.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u15": {
+   "text": "Siempre que se construya una nueva ciudad deben cumplirse estas reglas (también resumidas en las hojas de referencia).",
+   "status": "needs_review",
+   "notes": [
+    "glosario: \"Tile\" debe traducirse como \"Loseta\""
+   ]
+  },
+  "p6-u16": {
+   "text": "Montañas",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u17": {
+   "text": "Bosque",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u18": {
+   "text": "Llanuras",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u19": {
+   "text": "Campos",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u20": {
+   "text": "Si ya hay un edificio en el espacio (aldea, fortaleza o ciudad), sea de quien sea.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u21": {
+   "text": "Solo hay dos espacios donde el jugador rojo puede construir fortalezas o aldeas.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u22": {
+   "text": "En esta situación, solo dos aldeas azules pueden reemplazarse por ciudades.",
+   "status": "auto",
+   "notes": []
+  },
+  "p6-u23": {
+   "text": "El rojo reemplaza un caballero por una fortaleza y el otro por una aldea, y toma 1 ficha de recurso de montaña y 1 de llanura.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u01": {
+   "text": "Si la aldea está en un espacio de bosque.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u02": {
+   "text": "Si la aldea está en un espacio adyacente a otro con una ciudad (sea de quien sea).",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u03": {
+   "text": "En un espacio con otra pieza de cualquier tipo, sea de quien sea. El espacio debe estar vacío.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u04": {
+   "text": "No se puede construir una ciudad...",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u05": {
+   "text": "En la acción Expedición, el caballero no puede colocarse…",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u06": {
+   "text": "⟦a1⟧ Expedición",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u07": {
+   "text": "El jugador toma dos caballeros de su reserva. Uno se retira definitivamente de la partida (vuelve a la caja) y el otro se coloca en un espacio vacío del borde del tablero, a elección del jugador.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u08": {
+   "text": "Tras reemplazar una aldea por una ciudad, el azul baja su ficha de puntuación un espacio, al haber obtenido 10 puntos de victoria.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u09": {
+   "text": "⟦a2⟧ Título nobiliario",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u10": {
+   "text": "Todos los jugadores empiezan con el título de Barón / Baronesa. Con esta acción pueden obtener un título superior: Vizconde / Vizcondesa &gt; Conde / Condesa &gt; Marqués / Marquesa y finalmente &gt; Duque / Duquesa.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u11": {
+   "text": "Para realizar esta acción, el jugador debe descartar fichas de recurso que sumen al menos 15 puntos (los números dorados de las fichas) y luego mover su marcador de puntuación un espacio a la derecha en el tablero de puntuación. Las fichas descartadas vuelven a la reserva general.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u12": {
+   "text": "Notas importantes:",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u13": {
+   "text": "⟦a3⟧ ¡La reserva general no da cambio si se gastan más de 15 puntos de recurso!",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u14": {
+   "text": "⟦a4⟧ Un jugador no puede subir más de un rango a la vez, aunque tenga puntos de recurso suficientes.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u15": {
+   "text": "El jugador verde retira de la partida 1 caballero de su reserva y coloca otro en un espacio vacío del borde del tablero.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u16": {
+   "text": "El jugador amarillo gasta 16 puntos de recurso y avanza un espacio a la derecha en el tablero de puntuación. Pasa de Conde a Marqués y ahora tiene 45 puntos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u17": {
+   "text": "En un espacio de lago.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u18": {
+   "text": "Si hay un caballero rival en el espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p7-u19": {
+   "text": "En un espacio que no esté en el borde del tablero.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u01": {
+   "text": "Final de la partida",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u02": {
+   "text": "Expansión - Hechicería",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u03": {
+   "text": "¡Un viento mágico sopla sobre las baronías! La lucha por dominar estas tierras nunca ha sido tan feroz…",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u04": {
+   "text": "La expansión Hechicería añade una nueva dimensión al juego: ¡la magia! Lanzando hechizos, los jugadores podrán realizar jugadas espectaculares que cambian la partida… ¡siempre que sus rivales les den tiempo!",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u05": {
+   "text": "Componentes adicionales",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u06": {
+   "text": "Para jugar a Barony con la expansión <i>Hechicería</i> se necesitan estos componentes adicionales:",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u07": {
+   "text": "Cuando un jugador se convierte en Duque / Duquesa (la última columna del tablero de puntuación, con los valores 60, 70 y 80), se sigue jugando hasta el final de la ronda para que todos hayan jugado el mismo número de turnos. (Por ejemplo, si el jugador inicial es el primero en ser Duque, cada uno de los demás jugará un turno más. Si el primero en ser Duque es el jugador a la derecha del jugador inicial, la partida termina de inmediato, ¡porque todos han jugado los mismos turnos!)",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u08": {
+   "text": "Cada jugador suma sus puntos de recurso no gastados (los números plateados de las fichas de recurso que conserve al final) a los puntos de victoria obtenidos en el tablero de puntuación. ¡El jugador con más puntos en total reinará como Rey o Reina y gana la partida!",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u09": {
+   "text": "Nota: en caso de empate, gana el jugador empatado más alejado del jugador inicial en el orden de turno.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u10": {
+   "text": "El jugador amarillo tiene 70 puntos en el tablero de puntuación y le quedan tres fichas de recurso con 4 puntos (plateados). ¡Su puntuación final será de 74 puntos!",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u15": {
+   "text": "5 lugares misteriosos:",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u16": {
+   "text": "Los lugares misteriosos dan fichas de magia al jugador que coloca caballeros en ellos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u17": {
+   "text": "No se pueden construir aldeas, fortalezas ni ciudades en un lugar misterioso.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u18": {
+   "text": "Nota: cada lugar misterioso tiene una ilustración distinta, pero el mismo efecto. Todos tienen fondo morado.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u19": {
+   "text": "25 fichas de control:",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u20": {
+   "text": "Estas fichas indican que un jugador ya ha visitado un lugar misterioso.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u21": {
+   "text": "Al final de la partida, cada ficha de control en un lugar misterioso vale 3 puntos de victoria para su dueño.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u22": {
+   "text": "Cada jugador solo puede colocar 1 ficha de control en cada lugar misterioso.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u23": {
+   "text": "30 fichas de magia:",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u24": {
+   "text": "Los jugadores usan estas fichas para lanzar hechizos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u25": {
+   "text": "Se obtienen visitando lugares misteriosos.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u26": {
+   "text": "9 losetas de hechizo:",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u27": {
+   "text": "Cada hechizo permite realizar una acción especial.",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u28": {
+   "text": "Los hechizos se dividen en tres categorías: Movimiento (cartas cian), Reclutamiento (cartas marrones) y Nuevas ciudades (cartas naranjas).",
+   "status": "auto",
+   "notes": []
+  },
+  "p8-u29": {
+   "text": "El «coste» de cada hechizo (en fichas de magia) se indica en su lado izquierdo.",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u01": {
+   "text": "Cambios en la preparación",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u02": {
+   "text": "Realiza la preparación como se explica al principio de este reglamento, con los siguientes cambios:",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u03": {
+   "text": "⟦a1⟧ Como en el juego básico, elige y coloca al azar 9 losetas de terreno por jugador para formar el tablero. Pero asegúrate de incluir el número correcto de losetas con Lugares misteriosos, según la tabla siguiente:",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u04": {
+   "text": "Número de lugares misteriosos que se incluyen:",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u05": {
+   "text": "2 jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u06": {
+   "text": "3 jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u07": {
+   "text": "4 jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u08": {
+   "text": "5 jugadores",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u13": {
+   "text": "⟦a2⟧ Cada jugador toma las 5 fichas de control",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u14": {
+   "text": "de su color.<br>⟦a3⟧ Roba al azar 5 losetas de hechizo y colócalas boca arriba junto",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u15": {
+   "text": "al tablero. Devuelve a la caja los 4 hechizos sobrantes; no se usarán.<br>⟦a4⟧ Coloca las fichas de magia cerca del tablero, formando una reserva general.",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u16": {
+   "text": "Colocación de las primeras ciudades y caballeros:",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u17": {
+   "text": "Durante la preparación, además de las restricciones habituales, no se pueden colocar ciudades adyacentes a un Lugar misterioso (aunque sí es posible durante la partida, con la Acción D: Nueva ciudad).",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u18": {
+   "text": "Exploración de lugares misteriosos",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u19": {
+   "text": "Cada vez que un caballero entra en un lugar misterioso, su dueño coloca una ficha de control en el lugar y recibe fichas de magia, que podrá usar para lanzar hechizos en un turno posterior.",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u20": {
+   "text": "El jugador recibe:",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u21": {
+   "text": "⟦a5⟧ <b>3 fichas de magia</b> si es el primero en visitar el lugar (es decir, si aún no hay ninguna ficha de control)<br>⟦a6⟧<b> 2 fichas de magia</b> si es el segundo en visitarlo<br>⟦a7⟧ <b>1 ficha de magia</b> si es el tercero en visitarlo",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u22": {
+   "text": "Cambios en el desarrollo",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u23": {
+   "text": "Un lugar misterioso admite como máximo 3 fichas de control. Si después un caballero entra en él, el jugador no coloca ficha de control y el lugar ya no da fichas de magia.",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u24": {
+   "text": "<b>Importante: </b>Una vez que un jugador ha colocado una ficha de control en un lugar misterioso, no puede colocar una segunda en el mismo lugar y, por tanto, no puede volver a recibir fichas de magia de él. Esto también significa que en partidas de 2 jugadores cada lugar misterioso admite como máximo 2 fichas de control (una por jugador).",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u25": {
+   "text": "Al final de la partida, cada ficha de control en un lugar misterioso da 3 puntos de victoria a su dueño (como indican las fichas).",
+   "status": "auto",
+   "notes": []
+  },
+  "p9-u26": {
+   "text": "El jugador verde mueve su caballero a un Lugar misterioso y coloca en él una ficha de control. Recibe 3 fichas de magia por ser el primero en este espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u01": {
+   "text": "⟦a1⟧ Lanzar hechizos",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u02": {
+   "text": "En tu turno, en lugar de una de las seis acciones normales, puedes elegir una nueva acción: Lanzar hechizos. Con ella puedes lanzar un solo hechizo o combinar varios hechizos de la misma categoría.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u03": {
+   "text": "Para lanzar un hechizo, primero paga su coste gastando las fichas de magia indicadas en la loseta y luego aplica su efecto de inmediato. Para combinar hechizos, primero paga el coste de todos los que quieras combinar (todos deben ser de la misma categoría) y luego realiza la acción correspondiente con las ventajas de cada hechizo combinado.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u04": {
+   "text": "Notas:",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u05": {
+   "text": "⟦a2⟧ No se puede lanzar el mismo hechizo más de una vez en la misma acción.<br>⟦a3⟧ Los hechizos siguen disponibles para todos los jugadores aunque ya se hayan lanzado.<br>⟦a4⟧ Algunos hechizos hablan de caballeros o aldeas «solitarios». Una pieza es «solitaria» cuando es la única en su espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u06": {
+   "text": "Ejemplos de combinación de hechizos:",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u07": {
+   "text": "Combinando Velocidad y Teletransporte y gastando 2 fichas de magia, un jugador puede mover uno de sus caballeros 2 espacios (no 3) hasta un espacio de Montaña ocupado por una aldea rival solitaria.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u08": {
+   "text": "Combinando Abundancia, Petrificar y Santuario y gastando 4 fichas de magia, un jugador puede construir una sola ciudad (no 2 ni 3) en un espacio de bosque con uno de sus caballeros, y obtener la ficha de recurso correspondiente.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u09": {
+   "text": "Combinando Encanto y Portal y gastando 3 fichas de magia, un jugador puede reclutar 1 caballero en cada una de sus ciudades usando caballeros retirados de la partida.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u10": {
+   "text": "Reclutamiento:",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u11": {
+   "text": "Movimiento:",
+   "status": "needs_review",
+   "notes": [
+    "glosario: \"Move\" debe traducirse como \"Mover\""
+   ]
+  },
+  "p10-u12": {
+   "text": "Encanto Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u13": {
+   "text": "Realiza la <b>Acción</b> ⟦a5⟧ <b>Reclutar</b> para reclutar hasta 1 caballero en cada una de tus ciudades.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u14": {
+   "text": "Velocidad Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u15": {
+   "text": "Realiza la <b>Acción </b>⟦a6⟧<b> Mover</b> para mover uno de tus caballeros 2 espacios.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u16": {
+   "text": "Ilusión Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u17": {
+   "text": "Realiza la <b>Acción</b> ⟦a7⟧ <b>Reclutar</b> para reclutar en una fortaleza como si fuera una ciudad. (Combinado con Encanto, recluta hasta 1 caballero en tus ciudades y fortalezas.)",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u18": {
+   "text": "Teletransporte Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u19": {
+   "text": "Realiza la <b>Acción </b>⟦a8⟧<b> Mover</b> para mover uno de tus caballeros a un espacio de Montaña adyacente ocupado por una aldea rival solitaria.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u20": {
+   "text": "Portal Coste: 2 fichas de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u21": {
+   "text": "Realiza la <b>Acción</b> ⟦a9⟧ <b>Reclutar</b>. Con ella puedes reclutar caballeros que se hayan retirado de la partida con la <b>Acción </b>⟦a10⟧ <b>Expedición</b>.",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u22": {
+   "text": "Tornado Coste: 2 fichas de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p10-u23": {
+   "text": "Realiza la <b>Acción </b>⟦a11⟧<b> Mover</b>. Uno de tus caballeros puede derrotar a cualquier caballero o aldea rival solitarios tanto en su espacio de origen como en el de destino.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u01": {
+   "text": "Expansión - Héroes",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u02": {
+   "text": "Ha llegado la hora de que el héroe que llevas dentro se alce y demuestre de qué está hecho. ¿Estás listo para gobernar estas tierras?",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u03": {
+   "text": "El juego incluye 24 cartas de héroe, que pueden usarse con o sin la expansión Hechicería. Cada carta de héroe da al jugador una habilidad especial que solo él puede usar una vez por partida. Tras usar la habilidad de una carta de héroe, la carta se retira de la partida y no puede volver a usarse.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u04": {
+   "text": "Durante la preparación, cada jugador recibe 4 cartas de héroe y se queda con 2. Las cartas de héroe se mantienen en secreto hasta que se revelan al usarlas. Ten en cuenta que hay dos copias de cada carta en el mazo.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u05": {
+   "text": "Si un jugador recibe las dos copias de una misma carta, puede quedarse con ambas.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u06": {
+   "text": "<b>Diseño:</b> Marc André",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u07": {
+   "text": "<b>Ilustraciones:</b> Bastien Jez, Samuel Bouvant, Ismael",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u08": {
+   "text": "Dirección de arte: Denis Hervouet",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u09": {
+   "text": "Diseño gráfico: Antoine Morandi",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u10": {
+   "text": "Corrección:",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u11": {
+   "text": "Este juego se realizó en parte en tierras cadigal y wangal.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u12": {
+   "text": "Publishing Technology & Solutions",
+   "status": "keep"
+  },
+  "p11-u13": {
+   "text": "1 Chemin de la Coume, 09300 Lavelanet, FRANCE",
+   "status": "keep"
+  },
+  "p11-u15": {
+   "text": "PO Box 4, Ashfield NSW 1800, AUSTRALIA grailgames on social media and BGG",
+   "status": "keep"
+  },
+  "p11-u16": {
+   "text": "Barony es © 2025 Grail Games. El logotipo y el reglamento de Barony son © Grail Games. El cáliz de Grail Games es TM y © Grail Games. Todos los derechos reservados.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u17": {
+   "text": "Nueva ciudad:",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u18": {
+   "text": "Abundancia Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u19": {
+   "text": "Realiza la <b>Acción </b>⟦a1⟧<b> Nueva ciudad</b> y obtén 1 ficha de recurso del terreno donde se construyó la ciudad.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u20": {
+   "text": "Petrificar Coste: 1 ficha de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u21": {
+   "text": "Realiza la <b>Acción </b>⟦a2⟧<b> Nueva ciudad</b> para construir una ciudad en un espacio de Bosque y/o adyacente a 1 de tus otras ciudades, pero no adyacente a una ciudad rival.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u22": {
+   "text": "Santuario",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u23": {
+   "text": "Coste: 2 fichas de magia",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u24": {
+   "text": "Realiza la <b>Acción </b>⟦a3⟧<b> Nueva ciudad </b> para construir una ciudad en un espacio ocupado por 1 de tus caballeros (sin piezas rivales), como si fuera una aldea.",
+   "status": "auto",
+   "notes": []
+  },
+  "p11-u25": {
+   "text": "¡Encuentra las versiones más recientes de nuestros reglamentos escaneando este código QR!",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u01": {
+   "text": "1 - El Maestro Reclutador",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u02": {
+   "text": "Al realizar la <b>Acción</b> ⟦a1⟧ ⟦a2⟧ <b>Reclutar</b>, este jugador puede reclutar 2 caballeros desde una aldea (3 si la aldea es adyacente a un Lago).",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u03": {
+   "text": "2 - El Convocador",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u04": {
+   "text": "Al realizar la <b>Acción</b> ⟦a3⟧ ⟦a4⟧ <b>Reclutar</b>, este jugador puede reclutar 1 caballero en cada una de sus ciudades que no tenga caballeros en su espacio.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u05": {
+   "text": "3 - El Berserker",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u06": {
+   "text": "Al realizar la <b>Acción</b> ⟦a5⟧ ⟦a6⟧ <b>Mover</b>, uno de los caballeros de este jugador cuenta como dos para atacar una aldea o un caballero rival. Si derrota una aldea, roba una ficha de recurso al jugador atacado.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u07": {
+   "text": "4 - El Sigiloso",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u08": {
+   "text": "Al realizar la <b>Acción</b> ⟦a7⟧ ⟦a8⟧ <b>Mover</b>, este jugador puede mover un solo caballero 2 o 3 espacios, sin restricciones de movimiento. El movimiento debe terminar en un espacio vacío que no sea un lago.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u09": {
+   "text": "5 - El Reconstructor",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u10": {
+   "text": "Como <b>acción gratuita</b> en tu turno, intercambia la posición de una de tus aldeas en el tablero con la de una de tus fortalezas. (No puede hacerse si deja ilegalmente un caballero rival en el mismo espacio que tu fortaleza.)",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u11": {
+   "text": "6 - El Expansionista",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u12": {
+   "text": "Como <b>acción gratuita</b> en tu turno, coloca una aldea directamente en un espacio vacío adyacente a una de tus aldeas ya colocadas. Recibe de inmediato la ficha de recurso correspondiente.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u13": {
+   "text": "7 - El Astuto",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u14": {
+   "text": "Al final del turno de <b>cualquier</b> jugador, como <b>acción gratuita,</b> convierte una de tus aldeas en una nueva ciudad como si realizaras la <b>Acción</b> ⟦a9⟧ ⟦a10⟧ <b>Nueva ciudad</b>.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u15": {
+   "text": "8 - El Espía",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u16": {
+   "text": "Al realizar la <b>Acción</b> ⟦a11⟧ ⟦a12⟧ <b>Expedición</b>, este jugador puede hacerlo en cualquier espacio vacío del tablero <i>(que no sea un Lago)</i>.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u17": {
+   "text": "9 - El Influyente",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u18": {
+   "text": "Al realizar la <b>Acción</b> ⟦a13⟧ ⟦a14⟧ <b>Título nobiliario</b>, este jugador puede subir de rango nobiliario por un coste de 12 puntos de victoria <i>(en lugar de 15)</i>.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u19": {
+   "text": "Las siguientes cartas de héroe no deben usarse sin la expansión Hechicería:",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u20": {
+   "text": "10 - El Hechicero",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u21": {
+   "text": "Esta carta vale 2 fichas de magia.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u22": {
+   "text": "11 - El Desvanecedor",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u23": {
+   "text": "Como hechizo, este jugador puede mover sus caballeros de un Lugar misterioso a otro. <i>(Coste: 2 fichas de magia.)</i>",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u24": {
+   "text": "12 - El Conjurador",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u25": {
+   "text": "Este jugador puede lanzar gratis cualquier hechizo de coste 1 <i>(incluso uno de coste 1 que no esté en juego en esta partida)</i>. Este hechizo puede combinarse con otros.",
+   "status": "auto",
+   "notes": []
+  },
+  "p12-u26": {
+   "text": "Glosario de cartas de héroe",
+   "status": "auto",
+   "notes": []
+  }
+ },
+ "overrides": {}
+}

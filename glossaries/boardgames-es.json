@@ -1,0 +1,154 @@
+{
+ "id": "boardgames-es",
+ "name": "Juegos de mesa (base, español)",
+ "source": "en",
+ "target": "es",
+ "description": "Terminología general de reglamentos de juegos de mesa.",
+ "keep": [],
+ "entries": [
+  {
+   "term": "Rulebook",
+   "target": "Reglamento",
+   "forbid": [
+    "Libro de reglas"
+   ]
+  },
+  {
+   "term": "Game board",
+   "target": "Tablero"
+  },
+  {
+   "term": "Board",
+   "target": "Tablero"
+  },
+  {
+   "term": "Scoreboard",
+   "target": "Tablero de puntuación"
+  },
+  {
+   "term": "Scoring counter",
+   "target": "Marcador de puntuación",
+   "termPlural": "Scoring counters",
+   "targetPlural": "Marcadores de puntuación"
+  },
+  {
+   "term": "Victory points",
+   "target": "Puntos de victoria",
+   "note": "abreviatura PV"
+  },
+  {
+   "term": "Token",
+   "target": "Ficha",
+   "termPlural": "Tokens",
+   "targetPlural": "Fichas"
+  },
+  {
+   "term": "Tile",
+   "target": "Loseta",
+   "termPlural": "Tiles",
+   "targetPlural": "Losetas",
+   "forbid": [
+    "Baldosa",
+    "Azulejo"
+   ]
+  },
+  {
+   "term": "Card",
+   "target": "Carta",
+   "termPlural": "Cards",
+   "targetPlural": "Cartas",
+   "forbid": [
+    "Tarjeta"
+   ]
+  },
+  {
+   "term": "Deck",
+   "target": "Mazo"
+  },
+  {
+   "term": "Discard",
+   "target": "Descartar",
+   "note": "verbo"
+  },
+  {
+   "term": "Player sheet",
+   "target": "Hoja de jugador",
+   "termPlural": "Player sheets",
+   "targetPlural": "Hojas de jugador"
+  },
+  {
+   "term": "Reference sheet",
+   "target": "Hoja de referencia",
+   "termPlural": "Reference sheets",
+   "targetPlural": "Hojas de referencia"
+  },
+  {
+   "term": "First player token",
+   "target": "Ficha de jugador inicial"
+  },
+  {
+   "term": "Starting player",
+   "target": "Jugador inicial"
+  },
+  {
+   "term": "Turn order",
+   "target": "Orden de turno"
+  },
+  {
+   "term": "Round",
+   "target": "Ronda",
+   "termPlural": "Rounds",
+   "targetPlural": "Rondas"
+  },
+  {
+   "term": "Supply",
+   "target": "Reserva",
+   "forbid": [
+    "Suministro"
+   ]
+  },
+  {
+   "term": "General supply",
+   "target": "Reserva general"
+  },
+  {
+   "term": "Space",
+   "target": "Espacio",
+   "termPlural": "Spaces",
+   "targetPlural": "Espacios",
+   "note": "casilla del tablero"
+  },
+  {
+   "term": "Game Setup",
+   "target": "Preparación de la partida"
+  },
+  {
+   "term": "Setup",
+   "target": "Preparación"
+  },
+  {
+   "term": "Expansion",
+   "target": "Expansión"
+  },
+  {
+   "term": "Game Contents",
+   "target": "Componentes"
+  },
+  {
+   "term": "Clockwise",
+   "target": "En el sentido de las agujas del reloj"
+  },
+  {
+   "term": "Anti-clockwise",
+   "target": "En sentido contrario a las agujas del reloj"
+  },
+  {
+   "term": "Tie",
+   "target": "Empate"
+  },
+  {
+   "term": "End of the game",
+   "target": "Final de la partida"
+  }
+ ]
+}

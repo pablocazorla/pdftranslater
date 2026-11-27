@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "description": "Mapa de fuentes originales -> sustitutas. 'rules' se evalúan en orden (regex sobre el nombre de la fuente original, sin prefijo de subset). 'overrides' tiene prioridad y permite usar fuentes propias colocadas en fonts/custom/.",
+  "roles": {
+    "body": {
+      "regular": "Barlow-Regular.ttf",
+      "italic": "Barlow-Italic.ttf",
+      "semibold": "Barlow-SemiBold.ttf",
+      "semiboldItalic": "Barlow-SemiBoldItalic.ttf",
+      "bold": "Barlow-Bold.ttf",
+      "boldItalic": "Barlow-BoldItalic.ttf"
+    },
+    "display": {
+      "regular": "PirataOne-Regular.ttf"
+    },
+    "gothic": {
+      "regular": "GrenzeGotisch-Bold.ttf"
+    },
+    "serif": {
+      "regular": "EBGaramond-Regular.ttf",
+      "italic": "EBGaramond-Italic.ttf",
+      "bold": "EBGaramond-Bold.ttf"
+    }
+  },
+  "rules": [
+    { "match": "Fleisch", "role": "display" },
+    { "match": "Fraktur|Gotisch|Blackletter|Textura", "role": "gothic" },
+    { "match": "Minion|Garamond|Times|Georgia|Caslon|Baskerville|Serif", "role": "serif" }
+  ],
+  "overrides": [],
+  "defaultRole": "body",
+  "fallback": "Barlow-Regular.ttf"
+}
