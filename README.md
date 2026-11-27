@@ -2,25 +2,24 @@
 
 Traduce reglamentos de juegos de mesa en PDF del inglés al **español latinoamericano** y devuelve un PDF con **la misma maquetación**: ilustraciones, colores, vectores, capas e íconos intactos. Solo cambia el texto, que se recompone en su caja original con una tipografía equivalente.
 
-- **Frontend:** Vite + React (JS) + Tailwind CSS 4
-- **Backend:** Node.js 20+ (Fastify) + motor Python (PyMuPDF)
+**Funciona 100 % en el navegador.** No hay servidor: el PDF no sale de tu equipo. El motor PDF (Python + PyMuPDF compilados a WebAssembly) corre en un Web Worker y los trabajos se guardan en el almacenamiento del navegador (IndexedDB).
+
+- **Aplicación:** Vite + React (JS) + Tailwind CSS 4
+- **Motor PDF:** Python (`python/pdftr`) con PyMuPDF, ejecutado con [Pyodide](https://pyodide.org) y [`@bentopdf/pymupdf-wasm`](https://www.npmjs.com/package/@bentopdf/pymupdf-wasm)
 - **Traducción:** con cualquier IA de chat (Claude, ChatGPT, Gemini…) copiando y pegando un JSON. No necesita clave de API.
 
 La traducción siempre es al español latinoamericano, tratando al jugador de «tú», con el glosario de juegos de mesa (`glossaries/boardgames-es.json`).
 
-## Instalación
+## Instalación y uso
 
-Requisitos: **Node.js 20+** y **Python 3.10+**. Opcionales: `tesseract` (detecta texto en imágenes) y `qpdf` (valida el PDF final).
-
-```bash
-npm run setup        # crea python/.venv, instala dependencias y crea .env
-```
-
-## Uso
+Requisito: **Node.js 20+**.
 
 ```bash
-npm run dev          # API en :3001 + interfaz en http://localhost:5173
+npm install
+npm run dev          # http://localhost:5173
 ```
+
+La primera vez que se abre, el navegador descarga el motor PDF (unos 22 MB) y lo guarda en caché.
 
 1. Arrastra el PDF y pulsa **Analizar PDF**. Se analizan todos sus textos y se abre la pestaña **JSON**.
 2. Pulsa **«Copiar instrucciones + JSON»** y pégalo en Claude, ChatGPT o Gemini.
@@ -32,36 +31,57 @@ npm run dev          # API en :3001 + interfaz en http://localhost:5173
    - compara el original y el traducido, lado a lado o con deslizador, y haz zoom (lupas, teclas `+` `-` `0`, o Ctrl/⌘ + rueda);
    - en **Textos**, corrige cualquier traducción: una medición en vivo indica si cabe en su caja; hay botones para insertar íconos (⟦a1⟧…) y negrita o cursiva; «Guardar y siguiente» (Ctrl+Enter) pasa al próximo pendiente;
    - **mueve un texto**: selecciónalo y arrástralo sobre la página traducida (Mayús: solo horizontal o vertical), o usa las flechas (1 pt; Mayús: 10 pt; Alt: 0,5 pt). «Restablecer» lo devuelve a su sitio;
+   - **cambia el ancho de la caja** arrastrando el tirador de su borde en la página traducida, o escribiéndolo en «Ancho (pt)»;
+   - en **Estilo**, cambia el **color** o la **fuente** del texto: cada fuente muestra el propio texto escrito con ella y si cabe en su caja, antes de aplicarla;
+   - **elimina un texto** («Eliminar texto»): desaparece del PDF traducido junto con sus íconos; «Restaurar texto» lo recupera;
    - cada cambio vuelve a maquetar su página automáticamente;
-   - el **Informe** muestra textos ajustados o desbordados, posible inglés residual y texto dentro de imágenes; en **Glosario** y **Fuentes** se editan los términos y las tipografías sustitutas.
+   - el **Informe** muestra textos ajustados o desbordados y posible inglés residual; en **Glosario** y **Fuentes** se editan los términos y las tipografías sustitutas.
 5. Descarga el PDF (`nombre_es-419.pdf`).
 
-Producción (un solo proceso que sirve también la interfaz):
+Los trabajos, el glosario y el mapa de fuentes editados se guardan **solo en ese navegador**. Si borras los datos del sitio, se pierden.
+
+### Publicar la aplicación
 
 ```bash
-npm run build && npm start      # http://localhost:3001
+npm run build        # genera client/dist (archivos estáticos)
+npm run preview      # pruébala en http://localhost:4173
 ```
 
-Docker (requiere `.env`):
+`client/dist` se puede servir desde cualquier hosting estático. Dos requisitos: servir `index.html` para cualquier ruta (la aplicación usa rutas como `/jobs/…`) y los tipos `application/wasm` para `.wasm` y `text/javascript` para `.mjs`.
+
+Con Docker (nginx ya configurado):
 
 ```bash
-docker compose up --build       # http://localhost:3001
+docker compose up --build       # http://localhost:8080
 ```
 
 ## Cómo funciona
 
 ```
-PDF ─► extract (Python) ─► ir.json ─► JSON ⇄ IA de chat (copiar / pegar) ─► translations.json
-                                                                      │
-          qa_report.json ◄── qa (Python) ◄── out.pdf ◄── render (Python)
+PDF ─► extract ─► ir.json ─► JSON ⇄ IA de chat (copiar / pegar) ─► translations.json
+                                                                 │
+        qa_report.json ◄── qa ◄── out.pdf ◄── render ◄───────────┘
 ```
+
+Las etapas **extract**, **render** y **qa** son el motor Python `pdftr`, ejecutado en un Web Worker. El resto (intercambio JSON, validación, glosario, ediciones, cola de trabajos) está en JavaScript, en `client/src/engine/`.
 
 | Etapa | Qué hace |
 |-------|----------|
 | **extract** | Lee spans, fuentes, colores y posiciones. Agrupa en unidades (párrafos, títulos, rótulos), detecta columnas, texto en curva, íconos tipográficos e insignias numeradas, y mide el espacio libre alrededor de cada caja. |
 | **intercambio JSON** | Exporta los textos y las instrucciones para la IA (con el glosario filtrado), y valida e importa la respuesta: marcadores, etiquetas, números y glosario. |
 | **render** | Borra **solo el texto** (redacción sin tocar imágenes ni vectores) y recompone con un motor tipográfico propio. Si el texto no cabe, prueba en este orden: interlineado, crecer la caja, *tracking*, tamaño. Si aun así no cabe, pide una versión más corta. Los íconos e insignias se redibujan con **su fuente original** y se mueven con el texto. El texto nuevo va en la capa «Text» del PDF. |
-| **qa** | Compara píxeles fuera de las zonas de texto, busca inglés residual, hace OCR de imágenes, valida con `qpdf` y comprueba el tamaño. |
+| **qa** | Compara píxeles fuera de las zonas de texto, busca inglés residual y comprueba el tamaño. |
+
+Estructura:
+
+| Ruta | Contenido |
+|---|---|
+| `client/src/engine/engine.worker.js` | Web Worker: carga Pyodide, PyMuPDF y `pdftr`, y ejecuta sus órdenes. |
+| `client/src/engine/jobs.js` | Trabajos: análisis, maquetado, verificación, ediciones, vistas y descargas. |
+| `client/src/engine/db.js` | Almacenamiento en IndexedDB. |
+| `client/src/engine/exchange.js` | Intercambio JSON con la IA. |
+| `python/pdftr/` | Motor PDF (el mismo código corre en el navegador y en Python nativo). |
+| `scripts/build-engine.mjs` | Copia Pyodide y PyMuPDF a `client/public/engine/` y empaqueta `pdftr` y las fuentes. Se ejecuta solo con `npm run dev` y `npm run build`. |
 
 ### Fuentes
 
@@ -73,44 +93,39 @@ Las fuentes de un PDF suelen estar incrustadas **solo con los glifos usados en i
 | Fleisch-Wolf / Fleisch-Wurst | Pirata One |
 | Minion / Garamond / Times | EB Garamond |
 
-Para usar las fuentes originales (si tienes licencia), cópialas en `fonts/custom/` y añade un *override* en el mapa, por ejemplo `{ "match": "DIN2014-Regular", "file": "custom/DIN2014-Regular.otf" }`.
+Para usar las fuentes originales (si tienes licencia), cópialas en `fonts/custom/`, vuelve a arrancar la aplicación (`npm run dev`) y añade un *override* en el mapa, por ejemplo `{ "match": "DIN2014-Regular", "file": "custom/DIN2014-Regular.otf" }`.
 
 ### Glosario
 
-Hay un único glosario, `glossaries/boardgames-es.json` (juegos de mesa, español). Se edita desde la pestaña **Glosario**. A la IA solo se le envían los términos que aparecen en el PDF.
+Hay un único glosario de juegos de mesa en español. El original es `glossaries/boardgames-es.json`; los cambios hechos en la pestaña **Glosario** se guardan en el navegador. A la IA solo se le envían los términos que aparecen en el PDF.
 
 ## Pruebas
 
 ```bash
-npm test                 # vitest (servidor) + pytest (motor)
-npm run smoke            # E2E por API con el servidor en marcha (importa las traducciones de referencia)
-npm run e2e              # E2E en navegador (Chrome/Chromium; CHROME_PATH opcional)
+npm test                 # pruebas de la aplicación (vitest)
+npm run e2e              # E2E en Chrome: analizar, traducir, editar, mover y descargar
+                         # (con la app servida: npm run build && npm run preview)
+npm run test:py          # pruebas del motor en Python nativo (requiere npm run setup:py)
 ```
+
+El motor se puede desarrollar y probar con Python nativo (3.10+): `npm run setup:py` crea `python/.venv`. El resultado es idéntico al del navegador: con Barony, las 12 páginas salen iguales píxel a píxel.
 
 Resultados con `tests/fixtures/barony.pdf` (12 páginas, 15 MB):
 
 - **Fidelidad:** 0,00 % de píxeles modificados fuera del texto.
-- **Archivo:** tamaño 1,003× el original; `qpdf --check` correcto.
-- **Prueba de estrés:** con el texto alargado un 30 %, el 98 % de las cajas cabe con la letra al 85 % o más.
-- **Traducción real:** con las 281 traducciones de referencia (`tests/fixtures/barony.es-419.translations.json`), ningún texto desborda.
-- **Tiempos:** el análisis inicial tarda unos 20 s; re-maquetar tras editar tarda unos 5 s.
-
-## Configuración (`.env`)
-
-Ver [`.env.example`](.env.example). Lo principal:
-
-- `MIN_FONT_SCALE` y `HARD_MIN_FONT_SCALE`: cuánto puede reducirse la letra.
-- `MAX_GROW_PT`: cuánto pueden crecer las cajas hacia el espacio libre.
-- `QA_OCR`: detectar texto en imágenes con tesseract.
+- **Traducción real:** con las 279 traducciones de referencia (`tests/fixtures/barony.es-419.translations.json`), ningún texto desborda.
+- **Tiempos en el navegador:** el análisis inicial (analizar, maquetar, verificar y generar las vistas) tarda unos 20 s; re-maquetar tras editar, unos 5 s. Medir un texto mientras se escribe es instantáneo.
+- **Memoria:** el motor usa unos 260 MB con un PDF de 15 MB.
 
 ## Limitaciones conocidas
 
-- El **texto dentro de imágenes rasterizadas** (cartas, hojas de jugador) no se traduce; el informe lo señala cuando el OCR lo detecta.
+- El **texto dentro de imágenes rasterizadas** (cartas, hojas de jugador) no se traduce, y en el navegador no hay OCR para señalarlo.
 - **PDFs escaneados** (sin texto real) o **cifrados**: no soportados.
 - El texto minúsculo decorativo (< 4 pt) se deja intacto.
 - La segmentación es heurística: en maquetaciones muy irregulares puede unir o separar textos de forma imperfecta. Se puede corregir editando cada texto.
+- Los PDFs muy grandes pueden agotar la memoria del navegador, sobre todo en móviles.
 
 ## Licencias
 
-- **PyMuPDF** se distribuye bajo **AGPL-3.0** (o licencia comercial de Artifex). Puedes usarla libremente en uso personal o local. Para ofrecer la aplicación como servicio sin publicar el código, necesitas la licencia comercial.
-- Fuentes incluidas: SIL Open Font License (ver `fonts/LICENSE-*.txt`).
+- **PyMuPDF** y su compilación a WebAssembly (`@bentopdf/pymupdf-wasm`) se distribuyen bajo **AGPL-3.0** (o licencia comercial de Artifex). Al publicar la aplicación en la web estás distribuyendo PyMuPDF: el código de la aplicación debe estar disponible bajo AGPL, o necesitas la licencia comercial.
+- Pyodide: MPL-2.0. Fuentes incluidas: SIL Open Font License (ver `fonts/LICENSE-*.txt`).

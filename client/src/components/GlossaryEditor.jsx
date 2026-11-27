@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
-import { api } from '../api/client.js';
+import { getGlossary, saveGlossary } from '../api/client.js';
 import { Alert, Button, inputCls } from './ui.jsx';
 
 /** Glosario único (juegos de mesa, español): se incluye en las instrucciones para la IA. */
 export default function GlossaryEditor() {
   const qc = useQueryClient();
-  const { data: g } = useQuery({ queryKey: ['glossary'], queryFn: () => api('/api/glossary') });
+  const { data: g } = useQuery({ queryKey: ['glossary'], queryFn: getGlossary });
   const [rows, setRows] = useState([]);
   const [keep, setKeep] = useState('');
   const [filter, setFilter] = useState('');
@@ -25,13 +25,10 @@ export default function GlossaryEditor() {
     setSaving(true);
     setMsg(null);
     try {
-      await api('/api/glossary', {
-        method: 'PUT',
-        body: {
-          ...g,
-          keep: keep.split(',').map((s) => s.trim()).filter(Boolean),
-          entries: rows.filter((r) => r.term.trim() && r.target.trim()).map((r) => ({ ...r, forbid: r.forbid.split(',').map((s) => s.trim()).filter(Boolean) })),
-        },
+      await saveGlossary({
+        ...g,
+        keep: keep.split(',').map((s) => s.trim()).filter(Boolean),
+        entries: rows.filter((r) => r.term.trim() && r.target.trim()).map((r) => ({ ...r, forbid: r.forbid.split(',').map((s) => s.trim()).filter(Boolean) })),
       });
       qc.invalidateQueries({ queryKey: ['glossary'] });
       qc.invalidateQueries({ queryKey: ['exchange'] });

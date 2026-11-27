@@ -272,6 +272,46 @@ def is_badge(span, line_spans):
 
 
 # ----------------------------------------------------------------- unit building
+def ink_runs(spans):
+    """Tramos de caracteres con tinta que comparten línea base y cuerpo, en orden.
+
+    Se calculan carácter a carácter para no depender de cómo parta MuPDF la línea en
+    spans. Devuelve [(x0, x1, línea_base, cuerpo)]."""
+    runs = []
+    for s in spans:
+        sz = s["size"]
+        for c in s["chars"]:
+            if not c["c"].strip():
+                continue
+            base = c["origin"][1]
+            r = runs[-1] if runs else None
+            if r and abs(r[2] - base) < 0.05 and abs(r[3] - sz) < 0.05 and c["bbox"][0] >= r[0]:
+                r[1] = max(r[1], c["bbox"][2])
+            else:
+                runs.append([c["bbox"][0], c["bbox"][2], base, sz])
+    return [tuple(r) for r in runs]
+
+
+def line_origin(spans, ref):
+    """Origen de una línea: x del primer carácter con tinta y la línea base que comparten
+    más caracteres de texto. Se calcula por carácter, no por span, porque cada versión
+    de MuPDF puede partir la misma línea en spans distintos."""
+    count = {}
+    first = None
+    for s in spans:
+        for c in s["chars"]:
+            if not c["c"].strip():
+                continue
+            if first is None or c["origin"][0] < first:
+                first = c["origin"][0]
+            y = round(c["origin"][1], 2)
+            count[y] = count.get(y, 0) + 1
+    if not count:
+        return ref["origin"]
+    base = max(count.items(), key=lambda kv: (kv[1], -kv[0]))[0]
+    return (first, base)
+
+
 def line_record(seg, line, badge_drawings, atoms, pno, atom_counter, fm, orig_fonts, gids=None, matcher=None):
     spans, items = [], []
     horizontal = is_horizontal(line["dir"])
@@ -323,7 +363,7 @@ def line_record(seg, line, badge_drawings, atoms, pno, atom_counter, fm, orig_fo
         "items": items,
         "spans": nonws,
         "bbox": bb,
-        "origin": ref["origin"],
+        "origin": line_origin(nonws, ref) if horizontal else ref["origin"],
         "size": ref["size"],
         "font": clean_name(ref["font"]),
         "color": ref["color"],
@@ -353,25 +393,31 @@ def cluster_columns(block_lines):
     return clusters
 
 
+def breaks_paragraph(prev, ln):
+    """¿Empieza `ln` una unidad nueva respecto de la línea anterior `prev`?
+
+    Es el único criterio para separar párrafos: se usa igual dentro de un bloque de
+    MuPDF y entre bloques distintos, para que el resultado no dependa de cómo agrupe
+    los bloques cada versión de PyMuPDF."""
+    gap = ln["bbox"].y0 - prev["bbox"].y1
+    path_prev = not is_horizontal(prev["dir"])
+    path_cur = not is_horizontal(ln["dir"])
+    return (
+        abs(ln["size"] - prev["size"]) > 0.8
+        or ln["bold"] != prev["bold"]
+        or path_prev != path_cur
+        or gap > 1.0 * max(ln["size"], prev["size"])
+        or (not (path_prev and path_cur) and ln["bbox"].y0 < prev["bbox"].y1 - 0.4 * ln["size"])
+    )
+
+
 def group_lines(lines):
     """Divide una secuencia de líneas en unidades según cambios de estilo o huecos."""
     units, cur = [], []
     for ln in lines:
-        if cur:
-            prev = cur[-1]
-            gap = ln["bbox"].y0 - prev["bbox"].y1
-            path_prev = not is_horizontal(prev["dir"])
-            path_cur = not is_horizontal(ln["dir"])
-            new = (
-                abs(ln["size"] - prev["size"]) > 0.8
-                or ln["bold"] != prev["bold"]
-                or path_prev != path_cur
-                or gap > 1.0 * max(ln["size"], prev["size"])
-                or (not (path_prev and path_cur) and ln["bbox"].y0 < prev["bbox"].y1 - 0.4 * ln["size"])
-            )
-            if new:
-                units.append(cur)
-                cur = []
+        if cur and breaks_paragraph(cur[-1], ln):
+            units.append(cur)
+            cur = []
         cur.append(ln)
     if cur:
         units.append(cur)
@@ -410,7 +456,11 @@ def merge_line_groups(groups):
             fcx = (first["bbox"].x0 + first["bbox"].x1) / 2
             aligned = abs(lcx - fcx) < 3 or abs(last["bbox"].x0 - first["bbox"].x0) < 1.5 or abs(last["bbox"].x1 - first["bbox"].x1) < 1.5
             overlap = min(last["bbox"].x1, first["bbox"].x1) - max(last["bbox"].x0, first["bbox"].x0)
-            if aligned and overlap > 0.3 * min(last["bbox"].width, first["bbox"].width):
+            same_column = overlap > 0.3 * min(last["bbox"].width, first["bbox"].width)
+            # Misma columna y sin ruptura de párrafo: es lo que habría unido group_lines
+            # si MuPDF hubiera puesto las dos líneas en el mismo bloque (sangría francesa
+            # de viñetas, párrafos partidos en bloques, etc.).
+            if same_column and (aligned or not breaks_paragraph(last, first)):
                 prev.extend(g)
                 merged = True
                 break
@@ -568,24 +618,23 @@ def build_unit(pno, idx, lines, images, fm, glyph_atom_ids=()):
     diffs = [b - a for a, b in zip(origins, origins[1:]) if b > a]
     lh = statistics.median(diffs) if diffs else dom["size"] * 1.2
 
-    # rectángulos de redacción: banda central de cada span (no toca glifos vecinos)
+    # rectángulos de redacción: banda central de cada tramo de texto (no toca glifos vecinos)
     redact = []
     for ln in lines:
         for kind, val, s in ln["items"]:
             if kind == "atom" and val in glyph_atom_ids:
                 o, sz, bb = s["origin"], s["size"], s["bbox"]
                 redact.append(rnd((bb[0] + 0.3, o[1] - 0.55 * sz, bb[2] - 0.3, o[1] - 0.12 * sz)))
-    for s in spans_all:
-        if path:
+    if path:
+        for s in spans_all:
             for c in s["chars"]:
                 if c["c"].strip():
                     r = pymupdf.Rect(c["bbox"])
                     redact.append(rnd(tuple(pymupdf.Rect(r.x0 + 0.3, r.y0 + r.height * 0.3, r.x1 - 0.3, r.y1 - r.height * 0.3))))
-            continue
-        o = s["origin"]
-        sz = s["size"]
-        bb = s["bbox"]
-        redact.append(rnd((bb[0] + 0.3, o[1] - 0.55 * sz, bb[2] - 0.3, o[1] - 0.12 * sz)))
+    else:
+        for ln in lines:
+            for x0, x1, base, sz in ink_runs(ln["spans"]):
+                redact.append(rnd((x0 + 0.3, base - 0.55 * sz, x1 - 0.3, base - 0.12 * sz)))
 
     unit = {
         "id": f"p{pno}-u{idx:02d}",

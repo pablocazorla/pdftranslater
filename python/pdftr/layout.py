@@ -100,9 +100,10 @@ def tokenize(tokens, uppercase=False):
 class FontSet:
     """Fuentes concretas (Font de PyMuPDF) para un estilo base de unidad."""
 
-    def __init__(self, fm, original_font, base_weight, base_italic):
+    def __init__(self, fm, original_font, base_weight, base_italic, role=None):
         self.fm = fm
         self.orig = original_font
+        self.role = role  # familia elegida a mano (rol del mapa de fuentes) o None
         self.base_weight = base_weight
         self.base_italic = base_italic
         self._c = {}
@@ -113,7 +114,7 @@ class FontSet:
             weight = self.base_weight if self.base_weight != "regular" else ("bold" if bold else "regular")
             if bold and weight == "regular":
                 weight = "bold"
-            rel, font, role = self.fm.resolve(self.orig, weight=weight, italic=italic or self.base_italic)
+            rel, font, _ = self.fm.resolve(self.orig, weight=weight, italic=italic or self.base_italic, role=self.role)
             self._c[key] = (rel, font)
         return self._c[key]
 
@@ -240,6 +241,29 @@ def compose(fs, items, size, line_height, tracking, x0, width, first_baseline, a
 
 
 # --------------------------------------------------------------- fitting
+def apply_width(unit, width):
+    """Caja con el ancho elegido a mano (pt). Se ancla según la alineación: a la izquierda
+    crece hacia la derecha, a la derecha hacia la izquierda y centrada hacia ambos lados.
+    Con ancho fijo la caja ya no crece en horizontal (sí en vertical)."""
+    if not width:
+        return unit
+    w = max(5.0, float(width))
+    x0, y0, x1, y1 = unit["bbox"]
+    align = unit["style"].get("align", "left")
+    if align == "right":
+        x0 = x1 - w
+    elif align == "center":
+        c = (x0 + x1) / 2
+        x0, x1 = c - w / 2, c + w / 2
+    else:
+        x1 = x0 + w
+    lay = dict(unit.get("layout") or {})
+    grow = dict(lay.get("max_grow") or {"down": 0, "up": 0, "left": 0, "right": 0})
+    grow["left"] = grow["right"] = 0
+    lay["max_grow"] = grow
+    return dict(unit, bbox=[x0, y0, x1, y1], layout=lay)
+
+
 def fit(unit, text, fs, metric_k=1.0, atom_widths=None, cfg=CFG):
     """Aplica la cascada de ajuste. Devuelve (Layout, informe)."""
     st = unit["style"]

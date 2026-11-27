@@ -6,7 +6,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import numpy as np
 import pymupdf
 
 from .layout import strip_markup
@@ -19,21 +18,58 @@ QA_DPI = 50
 
 
 def _gray(page, dpi):
-    pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
-    return np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+    return page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
 
 
-def _mask(shape, rects, scale, pad_px=3):
-    m = np.zeros(shape, dtype=bool)
-    h, w = shape
+def _mask_rects(pix, rects, scale, pad_px=3):
+    """Rectángulos de píxeles (ya recortados a la imagen) que cubren el texto."""
+    w, h = pix.width, pix.height
+    out = []
     for r in rects:
         x0 = max(0, int(r[0] * scale) - pad_px)
         y0 = max(0, int(r[1] * scale) - pad_px)
         x1 = min(w, int(r[2] * scale) + pad_px + 1)
         y1 = min(h, int(r[3] * scale) + pad_px + 1)
         if x1 > x0 and y1 > y0:
-            m[y0:y1, x0:x1] = True
-    return m
+            out.append(pymupdf.IRect(x0, y0, x1, y1))
+    return out
+
+
+def art_diff(a, b, rects, threshold=24):
+    """Compara dos páginas en gris fuera de las zonas de texto, sin numpy.
+
+    Borra las zonas de texto en ambas imágenes (asignando rebanadas de bytes, que es
+    rápido) y compara fila a fila; solo recorre píxel a píxel las filas que difieren.
+    Devuelve
+    (píxeles_distintos, píxeles_fuera_del_texto, bbox_en_píxeles | None)."""
+    w, h = a.width, a.height
+    sa, sb = bytearray(a.samples), bytearray(b.samples)
+    stride_a, stride_b = a.stride, b.stride
+    mask = bytearray(w * h)
+    for r in rects:
+        n = r.x1 - r.x0
+        blank, full = bytes(n), b"\xff" * n
+        for y in range(r.y0, r.y1):
+            sa[y * stride_a + r.x0: y * stride_a + r.x1] = blank
+            sb[y * stride_b + r.x0: y * stride_b + r.x1] = blank
+            mask[y * w + r.x0: y * w + r.x1] = full
+    outside = w * h - mask.count(255)
+    nd, bbox = 0, None
+    if sa == sb:
+        return 0, outside, None
+    for y in range(h):
+        ra = sa[y * stride_a: y * stride_a + w]
+        rb = sb[y * stride_b: y * stride_b + w]
+        if ra == rb:
+            continue
+        for x, (pa, pb) in enumerate(zip(ra, rb)):
+            if pa - pb > threshold or pb - pa > threshold:
+                nd += 1
+                if bbox is None:
+                    bbox = [x, y, x, y]
+                else:
+                    bbox = [min(bbox[0], x), bbox[1], max(bbox[2], x), y]
+    return nd, outside, bbox
 
 
 def english_ratio(text):
@@ -104,15 +140,17 @@ def run_qa(job_dir, ocr=True):
         progress("qa", pno, len(ir["pages"]), f"Verificando página {pno}")
         a = _gray(src[pno - 1], QA_DPI)
         b = _gray(out[pno - 1], QA_DPI)
-        if a.shape != b.shape:
+        if (a.width, a.height) != (b.width, b.height):
             result["issues"].append({"type": "page_size", "page": pno, "msg": "Tamaño de página distinto"})
             continue
         rects = []
         for u in p["units"]:
             r = rep["units"].get(u["id"])
-            if r is None:
+            deleted = (tr.get(u["id"]) or {}).get("deleted")
+            if r is None and not deleted:
                 continue
             rects.append(u["bbox"])
+            r = r or {}
             if u["kind"] == "path":
                 x0, y0, x1, y1 = u["bbox"]
                 rects.append([x0 - 20, y0 - 20, x1 + 20, y1 + 20])
@@ -122,18 +160,13 @@ def run_qa(job_dir, ocr=True):
                 at = next((x for x in p.get("atoms", []) if x["id"] == aid), None)
                 if at:
                     rects.append(at.get("shape", {}).get("rect") or at["bbox"])
-        mask = _mask(a.shape, rects, QA_DPI / 72)
-        diff = (np.abs(a.astype(np.int16) - b.astype(np.int16)) > 24) & ~mask
-        outside = int((~mask).sum())
-        nd = int(diff.sum())
+        nd, outside, pbox = art_diff(a, b, _mask_rects(a, rects, QA_DPI / 72))
         total_diff += nd
         total_px += outside
         ratio = nd / max(outside, 1)
         page_res = {"page": pno, "art_diff_ratio": round(ratio, 5)}
         if ratio > 0.005:
-            ys, xs = np.nonzero(diff)
-            bbox = [round(float(xs.min()) * 72 / QA_DPI, 1), round(float(ys.min()) * 72 / QA_DPI, 1),
-                    round(float(xs.max()) * 72 / QA_DPI, 1), round(float(ys.max()) * 72 / QA_DPI, 1)]
+            bbox = [round(v * 72 / QA_DPI, 1) for v in pbox]
             result["issues"].append({"type": "art_changed", "page": pno, "ratio": round(ratio, 4), "bbox": bbox,
                                      "msg": f"Cambios visuales fuera del texto ({ratio:.2%})"})
         # residuos en inglés

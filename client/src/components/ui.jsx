@@ -4,6 +4,7 @@ const VARIANTS = {
   primary: 'bg-ink text-sheet hover:bg-[#2a355a] disabled:bg-ink-soft',
   proof: 'bg-proof text-white hover:bg-[#a30e27] disabled:opacity-60',
   ghost: 'text-ink hover:bg-ink/5 disabled:opacity-50',
+  danger: 'text-proof hover:bg-proof-soft disabled:opacity-50',
   line: 'border border-ink/25 text-ink hover:border-ink hover:bg-sheet disabled:opacity-50',
   onDark: 'border border-white/25 text-white hover:bg-white/10 disabled:opacity-50',
 };

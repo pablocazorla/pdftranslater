@@ -1,7 +1,7 @@
 node_modules/
 client/dist/
-data/
-.env
+# generado por scripts/build-engine.mjs
+client/public/engine/
 python/.venv/
 python/*.egg-info/
 __pycache__/

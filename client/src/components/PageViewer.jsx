@@ -1,15 +1,113 @@
 import { useEffect, useRef, useState } from 'react';
-import { previewUrl } from '../api/client.js';
+import { usePreview } from '../api/client.js';
 import { FIT } from '../lib/format.js';
 
 function boxColor(u) {
+  if (u.deleted) return 'var(--color-proof)';
   if (!u.translate) return 'rgba(77,88,115,.55)';
   if (!u.text) return 'rgba(255,255,255,.9)';
   if (u.status === 'needs_review') return 'var(--color-tight)';
   return FIT[u.fit?.status]?.color || 'var(--color-ink-soft)';
 }
 
-function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, useOut, onLoad, onMove }) {
+/** Caja de maquetado con un ancho dado, anclada según la alineación (como el motor). */
+function boxWithWidth(bbox, width, align) {
+  const [x0, y0, x1, y1] = bbox;
+  if (align === 'right') return [x1 - width, y0, x1, y1];
+  if (align === 'center') {
+    const c = (x0 + x1) / 2;
+    return [c - width / 2, y0, c + width / 2, y1];
+  }
+  return [x0, y0, x0 + width, y1];
+}
+
+/**
+ * Tirador para cambiar el ancho de la caja seleccionada: se arrastra el borde que se mueve
+ * (el derecho, o el izquierdo si el texto va alineado a la derecha).
+ */
+function WidthHandle({ unit, page, sheetRef, onResize }) {
+  const [w, setW] = useState(null); // ancho durante el arrastre
+  const drag = useRef(null);
+  const align = unit.override?.align || unit.style.align;
+  const w0 = unit.override?.width || unit.bbox[2] - unit.bbox[0];
+  const width = w ?? w0;
+  const [x0, y0, x1, y1] = boxWithWidth(unit.bbox, width, align);
+  const dx = unit.override?.dx || 0;
+  const dy = unit.override?.dy || 0;
+  const leftEdge = align === 'right';
+  const pct = (v, total) => `${(v / total) * 100}%`;
+  const clamp = (v) => Math.round(Math.max(10, Math.min(page.width, v)) * 2) / 2;
+  const start = (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const rect = sheetRef.current.getBoundingClientRect();
+    drag.current = { x: e.clientX, scale: rect.width / page.width };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const delta = (e.clientX - d.x) / d.scale;
+    setW(clamp(align === 'center' ? w0 + 2 * delta : leftEdge ? w0 - delta : w0 + delta));
+  };
+  const end = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && w !== null && Math.abs(w - w0) >= 0.5) onResize(unit.id, w);
+    setW(null);
+  };
+  const keyStep = (e) => {
+    const step = e.shiftKey ? 10 : 1;
+    const sign = { ArrowRight: leftEdge ? -1 : 1, ArrowLeft: leftEdge ? 1 : -1 }[e.key];
+    if (!sign) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onResize(unit.id, clamp(w0 + sign * step));
+  };
+  const top = y0 + dy;
+  const h = Math.max(y1 - y0, 6);
+  return (
+    <>
+      {w !== null && (
+        <span
+          className="pointer-events-none absolute border border-dashed border-proof bg-proof/5"
+          style={{ left: pct(x0 + dx, page.width), top: pct(top, page.height), width: pct(x1 - x0, page.width), height: pct(h, page.height), zIndex: 3 }}
+          aria-hidden
+        >
+          <span className="absolute -top-6 left-0 rounded-[2px] bg-proof px-1.5 py-0.5 text-[11px] whitespace-nowrap text-white tabular-nums">ancho {width} pt</span>
+        </span>
+      )}
+      <span
+        role="slider"
+        tabIndex={0}
+        data-nopan
+        aria-label="Ancho de la caja"
+        aria-valuenow={width}
+        aria-valuemin={10}
+        aria-valuemax={Math.round(page.width)}
+        title="Arrastra para cambiar el ancho de la caja (flechas: 1 pt; Mayús: 10 pt)"
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onKeyDown={keyStep}
+        className="absolute flex cursor-ew-resize touch-none items-center justify-center rounded-[2px] bg-proof shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        style={{
+          left: `calc(${pct((leftEdge ? x0 : x1) + dx, page.width)} - 4px)`,
+          top: `calc(${pct(top + h / 2, page.height)} - 9px)`,
+          width: 8,
+          height: 18,
+          zIndex: 4,
+        }}
+      >
+        <span className="h-2.5 w-px bg-white/80" aria-hidden />
+      </span>
+    </>
+  );
+}
+
+function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, useOut, onLoad, onMove, onResize }) {
   const [loaded, setLoaded] = useState(false);
   const [drag, setDrag] = useState(null); // arrastre en curso { id, dx, dy } en pt
   const dragRef = useRef(null);
@@ -25,9 +123,9 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
   return (
     <div className="crop w-full text-white/40" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
       <div ref={sheetRef} className="relative h-full w-full bg-[#56637a]">
-        {!failed && (
+        {!failed && src !== false && (
           <img
-            src={src}
+            src={src || undefined}
             alt={alt}
             onLoad={() => {
               setLoaded(true);
@@ -38,7 +136,7 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
             draggable={false}
           />
         )}
-        {hiSrc && !failed && (
+        {hiSrc && !failed && src !== false && (
           <img
             src={hiSrc}
             alt=""
@@ -48,11 +146,11 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
             draggable={false}
           />
         )}
-        {failed && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">Aún no hay vista para esta página.</div>}
+        {(failed || src === false) && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">Aún no hay vista para esta página.</div>}
         {showBoxes &&
           units.map((u) => {
             const sel = selected === u.id;
-            const movable = Boolean(useOut && onMove && sel && u.translate);
+            const movable = Boolean(useOut && onMove && sel && u.translate && !u.deleted);
             // Posición en el PDF traducido: caja del último maquetado sin su desplazamiento,
             // más el desplazamiento actual (aunque aún no esté maquetado) y el arrastre en curso.
             let b = u.bbox;
@@ -135,8 +233,8 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
                   top: `${(b[1] / page.height) * 100}%`,
                   width: `${((b[2] - b[0]) / page.width) * 100}%`,
                   height: `${((b[3] - b[1]) / page.height) * 100}%`,
-                  outline: `${sel ? 2 : 1}px ${u.translate && !u.text ? 'dashed' : 'solid'} ${boxColor(u)}`,
-                  background: sel ? 'rgba(196,18,47,.12)' : 'transparent',
+                  outline: `${sel ? 2 : 1}px ${u.deleted || (u.translate && !u.text) ? 'dashed' : 'solid'} ${boxColor(u)}`,
+                  background: sel ? 'rgba(196,18,47,.12)' : u.deleted ? 'repeating-linear-gradient(-45deg, rgba(196,18,47,.18) 0 2px, transparent 2px 7px)' : 'transparent',
                   outlineOffset: '1px',
                   zIndex: sel ? 2 : 1,
                 }}
@@ -144,7 +242,7 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
                 {ghost && (
                   <span className="pointer-events-none absolute inset-0 overflow-hidden opacity-90" aria-hidden>
                     <img
-                      src={hiLoaded && hiSrc ? hiSrc : src}
+                      src={(hiLoaded && hiSrc ? hiSrc : src) || undefined}
                       alt=""
                       draggable={false}
                       className="absolute max-w-none select-none"
@@ -167,6 +265,13 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
               </button>
             );
           })}
+        {showBoxes &&
+          useOut &&
+          onResize &&
+          (() => {
+            const u = units.find((x) => x.id === selected && x.translate && !x.deleted && x.kind !== 'path');
+            return u && !drag ? <WidthHandle key={u.id} unit={u} page={page} sheetRef={sheetRef} onResize={onResize} /> : null;
+          })()}
       </div>
     </div>
   );
@@ -180,16 +285,18 @@ function hiDpi(zoom, side) {
   return z <= 1.5 ? 150 : 200;
 }
 
-export default function PageViewer({ jobId, page, units, version, hasOut, selected, onSelect, mode, showBoxes, zoom = 1, onMove }) {
+export default function PageViewer({ jobId, page, units, version, hasOut, selected, onSelect, mode, showBoxes, zoom = 1, onMove, onResize }) {
   const [split, setSplit] = useState(50);
   const wrap = useRef(null);
   const dpi = 110;
-  const orig = previewUrl(jobId, page.index, 'orig', dpi, 'o');
-  const out = previewUrl(jobId, page.index, 'out', dpi, version);
   const effective = hasOut ? mode : 'orig';
   const hd = hiDpi(zoom, effective === 'side');
-  const origHi = hd ? previewUrl(jobId, page.index, 'orig', hd, 'o') : null;
-  const outHi = hd ? previewUrl(jobId, page.index, 'out', hd, version) : null;
+  const showOrig = effective !== 'out';
+  const showOut = effective !== 'orig';
+  const orig = usePreview(jobId, page.index, 'orig', dpi, 'o', showOrig);
+  const out = usePreview(jobId, page.index, 'out', dpi, version, showOut);
+  const origHi = usePreview(jobId, page.index, 'orig', hd, 'o', Boolean(hd) && showOrig) || null;
+  const outHi = usePreview(jobId, page.index, 'out', hd, version, Boolean(hd) && showOut) || null;
   // ancho de una hoja: 720 px a zoom 100 %; al reducir nunca supera el contenedor
   const sheetStyle = { width: 720 * zoom, maxWidth: zoom <= 1 ? '100%' : 'none' };
 
@@ -212,7 +319,7 @@ export default function PageViewer({ jobId, page, units, version, hasOut, select
         >
           <Sheet src={out} hiSrc={outHi} alt={`Página ${page.index} traducida`} page={page} units={[]} />
           <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
-            <img src={orig} alt={`Página ${page.index} original`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+            <img src={orig || undefined} alt={`Página ${page.index} original`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
             {origHi && <img src={origHi} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />}
           </div>
           <div className="absolute inset-y-0 w-0.5 bg-proof" style={{ left: `${split}%` }} aria-hidden>
@@ -237,7 +344,7 @@ export default function PageViewer({ jobId, page, units, version, hasOut, select
         </figure>
         <figure>
           <figcaption className="mb-3 text-sm text-white/70">Traducido</figcaption>
-          <Sheet src={out} hiSrc={outHi} alt={`Página ${page.index} traducida`} page={page} units={units} showBoxes={showBoxes} selected={selected} onSelect={onSelect} useOut onMove={onMove} />
+          <Sheet src={out} hiSrc={outHi} alt={`Página ${page.index} traducida`} page={page} units={units} showBoxes={showBoxes} selected={selected} onSelect={onSelect} useOut onMove={onMove} onResize={onResize} />
         </figure>
       </div>
     );
@@ -257,6 +364,7 @@ export default function PageViewer({ jobId, page, units, version, hasOut, select
         onSelect={onSelect}
         useOut={!variantOrig}
         onMove={variantOrig ? undefined : onMove}
+        onResize={variantOrig ? undefined : onResize}
       />
     </div>
   );

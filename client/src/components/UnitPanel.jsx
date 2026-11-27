@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardCopy, Languages, Move, RotateCcw, SkipForward, Undo2 } from 'lucide-react';
-import { api } from '../api/client.js';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardCopy, Languages, Move, Palette, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react';
+import { fitUnit, getFontMap, patchUnit } from '../api/client.js';
 import { FIT, KEEP_REASON, UNIT_STATUS } from '../lib/format.js';
+import FontPicker from './FontPicker.jsx';
 import { Alert, Button, Dot, inputCls } from './ui.jsx';
 
 const visible = (t) => (t || '').replace(/<br\s*\/?>/g, '\n');
@@ -19,11 +21,21 @@ const readable = (src) =>
 const numbersOf = (t) => (t || '').replace(/⟦a\d+⟧/g, ' ').replace(/<[^>]+>/g, ' ').match(/\d+/g) || [];
 const fmtPt = (n) => new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(n);
 
-/** Un texto está pendiente si se traduce y aún no tiene traducción. */
-export const isPending = (u) => u.translate && !u.text;
+/** Un texto está pendiente si se traduce, aún no tiene traducción y no se eliminó. */
+export const isPending = (u) => u.translate && !u.text && !u.deleted;
+
+/** Combina cambios en los ajustes del texto (null borra el ajuste). */
+function mergeOverride(current, changes) {
+  const o = { ...(current || {}) };
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === null || v === undefined || v === '') delete o[k];
+    else o[k] = v;
+  }
+  return Object.keys(o).length ? o : null;
+}
 
 /** Medición en vivo: cómo cabría el texto en su caja (se pide al motor con retardo). */
-function useLiveFit(jobId, unitId, text, size, enabled) {
+function useLiveFit(jobId, unitId, text, size, width, role, enabled) {
   const [fit, setFit] = useState(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -35,7 +47,8 @@ function useLiveFit(jobId, unitId, text, size, enabled) {
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const r = await api(`/api/jobs/${jobId}/units/${unitId}/fit`, { method: 'POST', body: { text: stored(text), override: size ? { size: Number(size) } : undefined } });
+        const override = mergeOverride(null, { size: size ? Number(size) : null, width: width ? Number(width) : null, role });
+        const r = await fitUnit(jobId, unitId, { text: stored(text), override: override || undefined });
         if (alive) setFit(r);
       } catch {
         if (alive) setFit(null);
@@ -47,8 +60,58 @@ function useLiveFit(jobId, unitId, text, size, enabled) {
       alive = false;
       clearTimeout(t);
     };
-  }, [jobId, unitId, text, size, enabled]);
+  }, [jobId, unitId, text, size, width, role, enabled]);
   return { fit, loading };
+}
+
+/** Color y familia tipográfica del texto en el PDF traducido. Se aplican al momento.
+ *  `preview`: texto y ajustes del editor (aún sin guardar) para la muestra de fuentes. */
+function StyleRow({ jobId, unit, locked, onPatch, preview }) {
+  const { data: map } = useQuery({ queryKey: ['fontmap'], queryFn: getFontMap });
+  const original = (unit.style.color || '#000000').toLowerCase();
+  const saved = (unit.override?.color || original).toLowerCase();
+  const [color, setColor] = useState(saved);
+  useEffect(() => setColor(saved), [saved, unit.id]);
+  const apply = (changes) => onPatch({ override: mergeOverride(unit.override, changes) });
+  // el selector de color avisa con cada movimiento: se guarda cuando se detiene
+  useEffect(() => {
+    if (color === saved) return undefined;
+    const t = setTimeout(() => apply({ color: color === original ? null : color.toUpperCase() }), 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [color]);
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-3 text-xs">
+      <Palette className="size-4 text-ink-soft" aria-hidden />
+      <span className="text-ink-soft">Estilo</span>
+      <label className="flex items-center gap-1.5" title="Color del texto">
+        <input
+          type="color"
+          value={color}
+          disabled={locked}
+          onChange={(e) => setColor(e.target.value.toLowerCase())}
+          className="h-7 w-9 cursor-pointer rounded-[2px] border border-rule bg-paper p-0.5 disabled:opacity-50"
+          aria-label="Color del texto"
+        />
+        <span className="font-mono tabular-nums text-ink-soft">{color.toUpperCase()}</span>
+      </label>
+      {unit.override?.color && (
+        <button type="button" disabled={locked} onClick={() => apply({ color: null })} className="font-medium text-proof underline underline-offset-2 disabled:opacity-50">
+          Color original
+        </button>
+      )}
+      <FontPicker
+        jobId={jobId}
+        unit={unit}
+        map={map}
+        text={preview.text}
+        override={{ ...mergeOverride(unit.override, preview.override), color: color.toUpperCase() }}
+        value={unit.override?.role || ''}
+        locked={locked}
+        onChange={(role) => apply({ role })}
+      />
+    </div>
+  );
 }
 
 function FitLine({ fit, loading, size }) {
@@ -75,20 +138,24 @@ function FitLine({ fit, loading, size }) {
 function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMove }) {
   const [text, setText] = useState(visible(unit.text));
   const [size, setSize] = useState(unit.override?.size || '');
+  const [width, setWidth] = useState(unit.override?.width || '');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const ref = useRef(null);
   useEffect(() => {
     setText(visible(unit.text));
     setSize(unit.override?.size || '');
+    setWidth(unit.override?.width || '');
     setErr('');
-  }, [unit.id, unit.text, unit.override?.size]);
+  }, [unit.id, unit.text, unit.override?.size, unit.override?.width]);
   useEffect(() => {
     ref.current?.focus();
   }, [unit.id]);
 
-  const dirty = stored(text) !== (unit.text || '') || String(size || '') !== String(unit.override?.size || '');
-  const { fit, loading } = useLiveFit(jobId, unit.id, text, size, unit.translate && unit.kind !== 'path');
+  const dirty =
+    stored(text) !== (unit.text || '') || String(size || '') !== String(unit.override?.size || '') || String(width || '') !== String(unit.override?.width || '');
+  const { fit, loading } = useLiveFit(jobId, unit.id, text, size, width, unit.override?.role, unit.translate && !unit.deleted && unit.kind !== 'path');
+  const boxWidth = Math.round((unit.bbox[2] - unit.bbox[0]) * 2) / 2;
   const srcMarkers = markersOf(unit.source);
   const missing = srcMarkers.filter((m) => !text.includes(m));
   const tNums = numbersOf(stored(text));
@@ -98,7 +165,7 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
     setSaving(true);
     setErr('');
     try {
-      await api(`/api/jobs/${jobId}/units/${unit.id}`, { method: 'PATCH', body });
+      await patchUnit(jobId, unit.id, body);
       onChanged();
       return true;
     } catch (e) {
@@ -113,13 +180,10 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
       if (andNext) onNext(unit.id);
       return;
     }
-    // se conserva el resto de ajustes (p. ej. la posición) al cambiar el tamaño
-    const override = { ...(unit.override || {}) };
-    if (size) override.size = Number(size);
-    else delete override.size;
+    // se conserva el resto de ajustes (posición, color, fuente) al cambiar tamaño o ancho
     const ok = await patch({
       ...(stored(text) !== (unit.text || '') ? { text: stored(text) } : {}),
-      override: Object.keys(override).length ? override : null,
+      override: mergeOverride(unit.override, { size: size ? Number(size) : null, width: width ? Number(width) : null }),
     });
     if (ok && andNext) onNext(unit.id);
   };
@@ -155,7 +219,14 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
         <p className="mb-1 text-xs text-ink-soft">Original</p>
         <p className="text-sm leading-snug text-ink select-text">{readable(unit.source)}</p>
       </div>
-      {unit.translate ? (
+      {unit.deleted ? (
+        <div className="space-y-2">
+          <p className="text-sm">Este texto se eliminó: no aparece en el PDF traducido.</p>
+          <Button size="sm" variant="line" icon={Undo2} disabled={locked || saving} onClick={() => patch({ delete: false })}>
+            Restaurar texto
+          </Button>
+        </div>
+      ) : unit.translate ? (
         <>
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
@@ -222,9 +293,25 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
                 placeholder="auto"
                 title={`Vacío: tamaño automático (el original es de ${unit.style.size} pt)`}
                 onChange={(e) => setSize(e.target.value)}
-                className={`${inputCls} mt-1 block h-9 w-28 py-0`}
+                className={`${inputCls} mt-1 block h-9 w-24 py-0`}
               />
             </label>
+            {unit.kind !== 'path' && (
+              <label className="text-xs text-ink-soft">
+                Ancho (pt)
+                <input
+                  type="number"
+                  min="5"
+                  max="2000"
+                  step="1"
+                  value={width}
+                  placeholder={String(boxWidth)}
+                  title={`Vacío: el ancho de la caja original (${boxWidth} pt), que puede crecer hacia el espacio libre. También puedes arrastrar el borde de la caja en la página traducida.`}
+                  onChange={(e) => setWidth(e.target.value)}
+                  className={`${inputCls} mt-1 block h-9 w-24 py-0`}
+                />
+              </label>
+            )}
             <Button size="sm" onClick={() => save(false)} busy={saving} disabled={!dirty || locked}>
               Guardar
             </Button>
@@ -267,10 +354,20 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
               </button>
             )}
           </div>
+          <StyleRow
+            jobId={jobId}
+            unit={unit}
+            locked={locked}
+            onPatch={patch}
+            preview={{ text: stored(text), override: { size: size ? Number(size) : null, width: width ? Number(width) : null } }}
+          />
           <p className="text-xs text-ink-soft">También puedes arrastrar la caja seleccionada sobre la página traducida, o moverla con las flechas del teclado. Ctrl+Enter guarda y pasa al siguiente pendiente. Al guardar, la página se vuelve a maquetar sola con el tamaño adecuado.</p>
           <div className="flex flex-wrap gap-2 border-t border-rule pt-3">
             <Button size="sm" variant="ghost" icon={RotateCcw} disabled={locked || saving} onClick={() => patch({ keep: true })}>
               Dejar en inglés
+            </Button>
+            <Button size="sm" variant="danger" icon={Trash2} disabled={locked || saving} onClick={() => patch({ delete: true })}>
+              Eliminar texto
             </Button>
           </div>
         </>
@@ -279,9 +376,14 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
           <p className="text-sm">
             Este texto se mantiene como en el original{unit.reasonKeep ? ` (${KEEP_REASON[unit.reasonKeep] || unit.reasonKeep})` : ''}.
           </p>
-          <Button size="sm" variant="line" icon={Languages} disabled={locked || saving} onClick={() => patch({ keep: false })}>
-            Traducir este texto
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="line" icon={Languages} disabled={locked || saving} onClick={() => patch({ keep: false })}>
+              Traducir este texto
+            </Button>
+            <Button size="sm" variant="danger" icon={Trash2} disabled={locked || saving} onClick={() => patch({ delete: true })}>
+              Eliminar texto
+            </Button>
+          </div>
         </div>
       )}
       {unit.notes?.length > 0 && (
@@ -324,18 +426,22 @@ export default function UnitPanel({ jobId, units, allUnits, selected, onSelect, 
           className={`flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-sheet ${sel ? 'shadow-[inset_3px_0_0_var(--color-proof)]' : ''}`}
         >
           <span className="pt-1.5">
-            {pending ? (
+            {u.deleted ? (
+              <Trash2 className="size-3 text-proof" aria-label="Eliminado" />
+            ) : pending ? (
               <span title="Pendiente" className="inline-block size-2.5 rounded-full border-2 border-ink-soft" />
             ) : (
               <Dot color={u.translate ? (u.status === 'needs_review' ? 'var(--color-tight)' : fit?.color || 'var(--color-rule)') : 'var(--color-rule)'} title={fit?.label} />
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className={`line-clamp-2 text-sm leading-snug ${u.translate && !pending ? '' : 'text-ink-soft'}`}>
+            <span className={`line-clamp-2 text-sm leading-snug ${u.deleted ? 'text-ink-soft line-through' : u.translate && !pending ? '' : 'text-ink-soft'}`}>
               {u.text && u.translate ? readable(u.text) : readable(u.source)}
             </span>
             <span className="mt-0.5 block text-xs text-ink-soft">
-              {u.translate
+              {u.deleted
+                ? UNIT_STATUS.deleted
+                : u.translate
                 ? pending
                   ? 'Pendiente de traducir'
                   : [UNIT_STATUS[u.status] || 'Traducido', fit && u.fit.status !== 'ok' ? `${fit.label} (${Math.round(u.fit.fontScale * 100)} %)` : null].filter(Boolean).join(', ')

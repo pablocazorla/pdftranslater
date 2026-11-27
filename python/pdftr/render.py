@@ -8,7 +8,7 @@ import pymupdf
 from .atoms import OriginalFonts, badge_line_baseline, badge_width, draw_badge, draw_glyph, draw_path_text, hex_to_rgb, remove_badges
 from .extract import open_pdf
 from .fonts import FontMap
-from .layout import FontSet, fit, strip_markup
+from .layout import FontSet, apply_width, fit, strip_markup
 from .progress import progress, warning
 from .rawtext import RawGlyphWriter
 
@@ -22,7 +22,7 @@ def load_json(path, default=None):
 def unit_text(unit, translations):
     """Texto a componer: la traducción si existe; si no, el original (aún sin traducir)."""
     t = (translations or {}).get(unit["id"])
-    if t is not None and t.get("status") == "keep":
+    if t is not None and (t.get("status") == "keep" or t.get("deleted")):
         return None
     if t is not None and t.get("text"):
         return t["text"]
@@ -32,6 +32,8 @@ def unit_text(unit, translations):
 def effective_translate(unit, translations):
     t = (translations or {}).get(unit["id"])
     if t is not None:
+        if t.get("deleted"):  # eliminado a mano: se borra el original y no se escribe nada
+            return True
         if t.get("status") == "keep":
             return False
         if t.get("force_translate"):
@@ -92,7 +94,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
             dx = float(ov.get("dx") or 0)
             dy = float(ov.get("dy") or 0)
             if u["kind"] == "path":
-                info = draw_path_text(page, u, text, fm, oc, offset=(dx, dy))
+                info = draw_path_text(page, u, text, fm, oc, offset=(dx, dy), color=ov.get("color"), role=ov.get("role"))
                 b = u["bbox"]
                 report["units"][u["id"]] = {"id": u["id"], "status": "ok" if info else "skipped", "font_scale": (info or {}).get("scale", 1), "needs_shorten": False,
                                             "out_bbox": [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], "offset": [dx, dy], "chars": len(strip_markup(text))}
@@ -102,9 +104,9 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 st["size"] = float(ov["size"])
             if ov.get("align"):
                 st["align"] = ov["align"]
-            uu = dict(u, style=st)
+            uu = apply_width(dict(u, style=st), ov.get("width"))
             font_name = ov.get("font") or st["font"]
-            fs = FontSet(fm, font_name, st.get("weight", "bold" if st["bold"] else "regular"), st["italic"])
+            fs = FontSet(fm, font_name, st.get("weight", "bold" if st["bold"] else "regular"), st["italic"], role=ov.get("role"))
             aw = {}
             for aid in u.get("atoms", []):
                 a = atoms.get(aid)
@@ -152,8 +154,10 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                             warning(f"Elemento inline {aid} no reubicado: {e}")
                             rep.setdefault("warnings", []).append("atom_unmoved")
         # elementos inline cuyo marcador se perdió en la traducción: se dibujan en su sitio original
+        # (los de textos eliminados a mano desaparecen con su texto)
+        deleted_atoms = {aid for u in units if (translations.get(u["id"]) or {}).get("deleted") for aid in u.get("atoms", [])}
         for a in moving:
-            if a["id"] in placed:
+            if a["id"] in placed or a["id"] in deleted_atoms:
                 continue
             try:
                 ob = a["origin"][1]
@@ -196,6 +200,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
         "shrunk": sum(1 for v in vals if v["status"] == "shrunk"),
         "overflow": sum(1 for v in vals if v["status"] == "overflow"),
         "needs_shorten": [v["id"] for v in vals if v.get("needs_shorten")],
+        "deleted": sum(1 for t in translations.values() if t.get("deleted")),
         "min_font_scale": min([v.get("font_scale", 1) for v in vals] or [1]),
         "seconds": round(time.time() - t0, 2),
         "bytes": out.stat().st_size,

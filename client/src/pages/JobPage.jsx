@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Hammer, Square, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
-import { api, previewUrl, useJobEvents } from '../api/client.js';
+import { cancelJob, downloadPdf, getJob, getUnits, patchUnit, rerender as rerenderJob, useJobEvents, usePreview } from '../api/client.js';
 import FontMapEditor from '../components/FontMapEditor.jsx';
 import GlossaryEditor from '../components/GlossaryEditor.jsx';
 import PageViewer from '../components/PageViewer.jsx';
@@ -38,6 +38,27 @@ const MODES = [
   ['slider', 'Comparar'],
   ['out', 'Traducido'],
 ];
+
+/** Miniatura de una página en la barra lateral. */
+function Thumb({ jobId, page, current, hasOut, version, onClick }) {
+  const src = usePreview(jobId, page.index, hasOut ? 'out' : 'orig', 60, hasOut ? version : 'o');
+  return (
+    <button type="button" onClick={onClick} aria-current={current ? 'page' : undefined} className="block w-full text-center">
+      {src ? (
+        <img src={src} alt="" className={`w-full ${current ? 'outline-2 outline-offset-2 outline-proof' : 'opacity-80 hover:opacity-100'}`} style={{ aspectRatio: `${page.width}/${page.height}` }} />
+      ) : (
+        <span className={`block w-full bg-white/10 ${current ? 'outline-2 outline-offset-2 outline-proof' : ''}`} style={{ aspectRatio: `${page.width}/${page.height}` }} />
+      )}
+      <span className="mt-1 block text-xs text-white/70 tabular-nums">{page.index}</span>
+    </button>
+  );
+}
+
+async function loadJob(id) {
+  const j = await getJob(id);
+  if (!j) throw new Error('No se encontró este trabajo en este navegador. Los trabajos se guardan solo en el navegador donde se crearon.');
+  return j;
+}
 
 function ProgressPanel({ job, live }) {
   const p = live.progress && ACTIVE.includes(job.status) ? live.progress : job.progress || {};
@@ -79,7 +100,7 @@ export default function JobPage() {
   const [showBoxes, setShowBoxes] = useState(true);
   const [actionErr, setActionErr] = useState('');
 
-  const { data: job, error } = useQuery({ queryKey: ['job', id], queryFn: () => api(`/api/jobs/${id}`) });
+  const { data: job, error } = useQuery({ queryKey: ['job', id], queryFn: () => loadJob(id) });
   const live = useJobEvents(id, (j) => qc.setQueryData(['job', id], j));
   const analyzed = Boolean(job?.stats);
   const hasOut = Boolean(job?.renderedAt);
@@ -210,7 +231,7 @@ export default function JobPage() {
 
   const { data: unitsData } = useQuery({
     queryKey: ['units', id, version, busy && !hasOut],
-    queryFn: () => api(`/api/jobs/${id}/units`),
+    queryFn: () => getUnits(id),
     enabled: analyzed,
     placeholderData: (prev) => prev,
   });
@@ -258,7 +279,23 @@ export default function JobPage() {
         data ? { ...data, units: data.units.map((u) => (u.id === uid ? { ...u, override: { ...(u.override || {}), ...next } } : u)) } : data,
       );
       saveChain.current = saveChain.current
-        .then(() => api(`/api/jobs/${id}/units/${uid}`, { method: 'PATCH', body: { override } }))
+        .then(() => patchUnit(id, uid, { override }))
+        .then(() => qc.invalidateQueries({ queryKey: ['job', id] }))
+        .catch((e) => setActionErr(e.message));
+    },
+    [unitsData, qc, id],
+  );
+  // Cambiar el ancho de la caja (arrastrando su borde): mismo guardado inmediato que al mover
+  const resizeUnit = useCallback(
+    (uid, width) => {
+      const unit = (unitsData?.units || []).find((u) => u.id === uid);
+      if (!unit) return;
+      const override = { ...(unit.override || {}), ...(offsets.current[uid] || {}), width };
+      qc.setQueriesData({ queryKey: ['units', id] }, (data) =>
+        data ? { ...data, units: data.units.map((u) => (u.id === uid ? { ...u, override } : u)) } : data,
+      );
+      saveChain.current = saveChain.current
+        .then(() => patchUnit(id, uid, { override }))
         .then(() => qc.invalidateQueries({ queryKey: ['job', id] }))
         .catch((e) => setActionErr(e.message));
     },
@@ -272,7 +309,7 @@ export default function JobPage() {
     },
     [unitsData, moveUnit],
   );
-  // al recargar las unidades del servidor, su desplazamiento pasa a ser la referencia
+  // al recargar las unidades guardadas, su desplazamiento pasa a ser la referencia
   useEffect(() => {
     offsets.current = {};
   }, [unitsData]);
@@ -284,7 +321,7 @@ export default function JobPage() {
       const start = fromId ? all.findIndex((u) => u.id === fromId) : all.findIndex((u) => u.page === page) - 1;
       const order = [...all.slice(start + 1), ...all.slice(0, start + 1)];
       // el texto recién guardado puede figurar aún como pendiente: se excluye
-      const n = order.find((u) => u.translate && !u.text && u.id !== fromId);
+      const n = order.find((u) => u.translate && !u.text && !u.deleted && u.id !== fromId);
       if (n) goPage(n.page, n.id);
       else setSelected(null);
     },
@@ -314,7 +351,7 @@ export default function JobPage() {
       setActionErr(e.message);
     }
   };
-  const rerender = () => act(() => api(`/api/jobs/${id}/render`, { method: 'POST', body: {} }));
+  const rerender = () => act(() => rerenderJob(id));
 
   if (error) {
     return (
@@ -353,23 +390,18 @@ export default function JobPage() {
               </span>
             )}
             {busy && !(rendering && hasOut) && (
-              <Button variant="line" icon={Square} onClick={() => act(() => api(`/api/jobs/${id}/cancel`, { method: 'POST' }))}>
+              <Button variant="line" icon={Square} onClick={() => act(() => cancelJob(id))}>
                 Cancelar
               </Button>
             )}
-            {(job.dirty || job.status === 'cancelled' || job.status === 'failed') && !busy && analyzed && (
+            {(job.dirty || job.status === 'cancelled' || job.status === 'failed') && !busy && (
               <Button variant="line" icon={Hammer} onClick={rerender}>
-                Aplicar cambios
+                {job.status === 'cancelled' || job.status === 'failed' ? 'Reintentar' : 'Aplicar cambios'}
               </Button>
             )}
-            <a
-              href={hasOut ? `/api/jobs/${id}/download` : undefined}
-              aria-disabled={!hasOut}
-              className={`inline-flex h-10 items-center gap-2 rounded-[3px] px-4 font-medium ${hasOut ? 'bg-proof text-white hover:bg-[#a30e27]' : 'pointer-events-none bg-rule text-ink-soft'}`}
-            >
-              <Download className="size-4" aria-hidden />
+            <Button variant="proof" icon={Download} disabled={!hasOut} onClick={() => act(() => downloadPdf(id))}>
               Descargar PDF
-            </a>
+            </Button>
           </div>
         </div>
       </div>
@@ -431,16 +463,7 @@ export default function JobPage() {
             <div className="flex min-h-0 flex-1">
               <nav className="scroll-thin hidden w-28 shrink-0 space-y-4 overflow-y-auto border-r border-white/10 px-4 py-5 md:block" aria-label="Páginas">
                 {pages.map((p) => (
-                  <button key={p.index} type="button" onClick={() => goPage(p.index)} aria-current={p.index === page ? 'page' : undefined} className="block w-full text-center">
-                    <img
-                      src={previewUrl(id, p.index, hasOut ? 'out' : 'orig', 60, hasOut ? version : 'o')}
-                      alt=""
-                      loading="lazy"
-                      className={`w-full ${p.index === page ? 'outline-2 outline-offset-2 outline-proof' : 'opacity-80 hover:opacity-100'}`}
-                      style={{ aspectRatio: `${p.width}/${p.height}` }}
-                    />
-                    <span className="mt-1 block text-xs text-white/70 tabular-nums">{p.index}</span>
-                  </button>
+                  <Thumb key={p.index} jobId={id} page={p} current={p.index === page} hasOut={hasOut} version={version} onClick={() => goPage(p.index)} />
                 ))}
               </nav>
               <div
@@ -467,6 +490,7 @@ export default function JobPage() {
                   showBoxes={showBoxes}
                   zoom={zoom}
                   onMove={locked ? undefined : moveUnit}
+                  onResize={locked ? undefined : resizeUnit}
                 />
               </div>
             </div>

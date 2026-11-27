@@ -29,6 +29,7 @@ export const UNIT_STATUS = {
   imported: 'Importado del JSON',
   needs_review: 'Revisar',
   keep: 'Se mantiene en inglés',
+  deleted: 'Eliminado',
 };
 
 export const KEEP_REASON = {

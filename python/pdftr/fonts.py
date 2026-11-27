@@ -58,12 +58,14 @@ class FontMap:
                 return ov
         return None
 
-    def file_for(self, original, bold=None, italic=None, weight=None):
-        """Devuelve (ruta_relativa, rol)."""
-        ov = self._override(original)
-        if ov and ov.get("file"):
-            return ov["file"], ov.get("role", "custom")
-        role = (ov or {}).get("role") or self.role_for(original)
+    def file_for(self, original, bold=None, italic=None, weight=None, role=None):
+        """Devuelve (ruta_relativa, rol). `role` fuerza una familia del mapa (elegida a mano
+        para un texto); si no, se decide por el nombre de la fuente original."""
+        if not (role and role in self.cfg["roles"]):
+            ov = self._override(original)
+            if ov and ov.get("file"):
+                return ov["file"], ov.get("role", "custom")
+            role = (ov or {}).get("role") or self.role_for(original)
         variants = self.cfg["roles"].get(role) or self.cfg["roles"][self.cfg.get("defaultRole", "body")]
         if weight is None:
             weight = "bold" if bold else "regular"
@@ -91,8 +93,8 @@ class FontMap:
     def fallback(self):
         return self.font(self.fallback_file)
 
-    def resolve(self, original, bold=False, italic=False, weight=None):
-        rel, role = self.file_for(original, bold, italic, weight)
+    def resolve(self, original, bold=False, italic=False, weight=None, role=None):
+        rel, role = self.file_for(original, bold, italic, weight, role)
         return rel, self.font(rel), role
 
     def check_coverage(self):

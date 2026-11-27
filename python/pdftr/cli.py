@@ -39,7 +39,7 @@ def cmd_fit(a):
     from pathlib import Path
     from .atoms import badge_width
     from .fonts import FontMap
-    from .layout import FontSet, fit
+    from .layout import FontSet, apply_width, fit
     job = Path(a.job)
     ir = json.loads((job / "ir.json").read_text(encoding="utf-8"))
     req = json.loads(sys.stdin.read() or "{}")
@@ -58,12 +58,12 @@ def cmd_fit(a):
             st["size"] = float(ov["size"])
         if ov.get("align"):
             st["align"] = ov["align"]
-        fs = FontSet(fm, ov.get("font") or st["font"], st.get("weight", "regular"), st["italic"])
+        fs = FontSet(fm, ov.get("font") or st["font"], st.get("weight", "regular"), st["italic"], role=ov.get("role"))
         atoms = {x["id"]: x for x in page.get("atoms", [])}
         aw = {aid.split("-")[-1]: badge_width(atoms[aid]) for aid in unit.get("atoms", []) if aid in atoms}
         k = 1.0 if ov.get("size") else 1 + (ir.get("font_metrics", {}).get(st["font"], 1.0) - 1) * 0.5
         text = item.get("text") or unit["source_text"]
-        _, rep = fit(dict(unit, style=st), text, fs, k, aw)
+        _, rep = fit(apply_width(dict(unit, style=st), ov.get("width")), text, fs, k, aw)
         out[uid] = rep
     emit("done", stage="fit", units=out)
 

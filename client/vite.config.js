@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    proxy: { '/api': { target: 'http://127.0.0.1:3001', changeOrigin: true } },
-  },
+  server: { port: 5173 },
+  // El motor (Pyodide) se carga en tiempo de ejecución desde public/engine.
+  worker: { format: 'es' },
+  test: { environment: 'node', include: ['test/**/*.test.js'] },
 });

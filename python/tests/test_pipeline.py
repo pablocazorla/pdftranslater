@@ -95,3 +95,70 @@ def test_render_moves_unit_with_offset(job):
     assert abs((b.x0 - a.x0) - 40) < 0.5 and abs((b.y0 - a.y0) - 25) < 0.5
     assert abs(r1["out_bbox"][0] - r0["out_bbox"][0] - 40) < 0.2
     (job / "translations.json").unlink()
+
+
+def test_render_color_font_and_delete(job):
+    """Color y familia elegidos a mano se aplican; un texto eliminado desaparece con sus íconos."""
+    import json as _json
+
+    from pdftr.qa import run_qa
+
+    tr = {
+        "units": {
+            "p4-u02": {"text": "<b>2.</b> Coloca las fichas ⟦a2⟧ aquí.", "status": "edited"},
+            "p4-u03": {"text": "Texto que se elimina", "status": "edited", "deleted": True},
+        },
+        "overrides": {"p4-u02": {"color": "#FF0000", "role": "serif"}},
+    }
+    (job / "translations.json").write_text(_json.dumps(tr), encoding="utf-8")
+    rep = render(job)
+    out = pymupdf.open(job / "out.pdf")
+    spans = [s for b in out[3].get_text("dict")["blocks"] for l in b.get("lines", []) for s in l["spans"] if "Coloca las fichas" in s["text"]]
+    assert spans, "el texto traducido no aparece"
+    assert spans[0]["color"] == 0xFF0000
+    assert "Garamond" in spans[0]["font"]
+    # el texto eliminado no se escribe, el original desaparece y no cuenta como desborde
+    assert "p4-u03" not in rep["units"] and rep["summary"]["deleted"] == 1
+    page_text = out[3].get_text()
+    assert "Texto que se elimina" not in page_text and "Each player chooses one colour" not in page_text
+    q = run_qa(job, ocr=False)
+    assert q["summary"]["art_diff_ratio"] < 0.001  # el hueco del texto eliminado no cuenta como arte cambiado
+    (job / "translations.json").unlink()
+
+
+def test_fontmap_role_override():
+    from pdftr.fonts import FontMap
+
+    fm = FontMap()
+    assert fm.file_for("DIN2014-Bold", weight="bold")[0] == "Barlow-Bold.ttf"
+    assert fm.file_for("DIN2014-Bold", weight="bold", role="serif")[0] == "EBGaramond-Bold.ttf"
+    assert fm.file_for("DIN2014-Regular", role="display")[0] == "PirataOne-Regular.ttf"
+    assert fm.file_for("DIN2014-Regular", role="no-existe")[0] == "Barlow-Regular.ttf"
+
+
+def test_render_box_width_override(job):
+    """Un ancho elegido a mano cambia dónde se parte el texto, anclado según la alineación."""
+    import json as _json
+
+    from pdftr.layout import apply_width
+
+    long = "Texto de prueba bastante largo para comprobar que el ancho de la caja cambia el corte de las líneas del párrafo."
+
+    def place(ov):
+        tr = {"units": {"p4-u08": {"text": long, "status": "edited"}}, "overrides": {"p4-u08": ov} if ov else {}}
+        (job / "translations.json").write_text(_json.dumps(tr), encoding="utf-8")
+        return render(job)["units"]["p4-u08"]
+
+    ir = _json.loads((job / "ir.json").read_text())
+    u = next(x for p in ir["pages"] for x in p["units"] if x["id"] == "p4-u08")
+    narrow = place({"width": 120})
+    wide = place({"width": 400})
+    assert narrow["lines"] > wide["lines"]
+    assert narrow["out_bbox"][2] - narrow["out_bbox"][0] <= 121
+    assert abs(narrow["out_bbox"][0] - u["bbox"][0]) < 1  # alineado a la izquierda: conserva x0
+    # anclajes según la alineación
+    base = {"bbox": [100, 0, 200, 10], "style": {"align": "right"}, "layout": {"max_grow": {"left": 5, "right": 5, "up": 1, "down": 2}}}
+    assert apply_width(base, 50)["bbox"][:3:2] == [150, 200]
+    assert apply_width(dict(base, style={"align": "center"}), 50)["bbox"][:3:2] == [125, 175]
+    assert apply_width(base, 50)["layout"]["max_grow"] == {"left": 0, "right": 0, "up": 1, "down": 2}
+    (job / "translations.json").unlink()

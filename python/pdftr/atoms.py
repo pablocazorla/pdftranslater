@@ -155,8 +155,9 @@ def _point_at(poly, cum, s):
             return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, math.atan2(y1 - y0, x1 - x0)
 
 
-def draw_path_text(page, unit, text, fm, oc=0, offset=(0, 0)):
-    """Coloca el texto traducido a lo largo del arco original, glifo a glifo."""
+def draw_path_text(page, unit, text, fm, oc=0, offset=(0, 0), color=None, role=None):
+    """Coloca el texto traducido a lo largo del arco original, glifo a glifo.
+    `color` y `role` (familia del mapa de fuentes) permiten cambiarlos a mano."""
     chars = unit.get("path_chars") or []
     poly = _polyline(chars)
     if poly and (offset[0] or offset[1]):
@@ -171,7 +172,7 @@ def draw_path_text(page, unit, text, fm, oc=0, offset=(0, 0)):
     for (x0, y0), (x1, y1) in zip(poly, poly[1:]):
         cum.append(cum[-1] + math.hypot(x1 - x0, y1 - y0))
     L = cum[-1]
-    rel, font, _ = fm.resolve(st["font"], weight=st.get("weight"), italic=st["italic"])
+    rel, font, _ = fm.resolve(st["font"], weight=st.get("weight"), italic=st["italic"], role=role)
     size = st["size"]
     W = font.text_length(plain, fontsize=size)
     scale = 1.0
@@ -180,7 +181,7 @@ def draw_path_text(page, unit, text, fm, oc=0, offset=(0, 0)):
     size *= scale
     W = font.text_length(plain, fontsize=size)
     s = (L - W) / 2
-    color = hex_to_rgb(st["color"])
+    color = hex_to_rgb(color or st["color"])
     for ch in plain:
         cw = font.text_length(ch, fontsize=size)
         x, y, ang = _point_at(poly, cum, s + cw / 2)

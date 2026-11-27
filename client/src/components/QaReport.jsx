@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../api/client.js';
+import { getReport } from '../api/client.js';
 import { fmtNum, ISSUE_LABEL } from '../lib/format.js';
 
 export default function QaReport({ jobId, version, onGo, stale, busy, onVerify }) {
-  const { data, isLoading } = useQuery({ queryKey: ['report', jobId, version], queryFn: () => api(`/api/jobs/${jobId}/report`) });
+  const { data, isLoading } = useQuery({ queryKey: ['report', jobId, version], queryFn: () => getReport(jobId) });
   if (isLoading) return <p className="p-4 text-sm text-ink-soft">Cargando informe…</p>;
   const qa = data?.qa;
   if (!qa) return <p className="p-4 text-sm text-ink-soft">El informe se genera al terminar de maquetar el PDF.</p>;
@@ -19,7 +19,8 @@ export default function QaReport({ jobId, version, onGo, stale, busy, onVerify }
     ['Desbordes', fmtNum(r.overflow)],
     ['Arte modificado fuera del texto', `${(s.art_diff_ratio * 100).toFixed(2)} %`],
     ['Tamaño respecto al original', `${(s.size_ratio * 100).toFixed(0)} %`],
-    ['Validación del PDF', s.qpdf_ok === null ? 'no disponible' : s.qpdf_ok ? 'correcta' : 'con errores'],
+    // qpdf no existe en el navegador: la fila solo aparece si hay resultado
+    ...(s.qpdf_ok === null || s.qpdf_ok === undefined ? [] : [['Validación del PDF', s.qpdf_ok ? 'correcta' : 'con errores']]),
   ];
   return (
     <div className="scroll-thin h-full space-y-6 overflow-y-auto p-4">

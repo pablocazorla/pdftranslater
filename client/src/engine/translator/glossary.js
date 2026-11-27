@@ -1,19 +1,26 @@
-import path from 'node:path';
-import { config, GLOSSARY_ID } from '../../config.js';
-import { readJson, writeJson } from '../store.js';
+import base from '../../../../glossaries/boardgames-es.json';
+import { del, get, put } from '../db.js';
 
-const file = () => path.join(config.glossariesDir, `${GLOSSARY_ID}.json`);
+// Glosario único: juegos de mesa, inglés → español. El original viene con la aplicación;
+// si el usuario lo edita, su versión se guarda en este navegador.
+export const GLOSSARY_ID = 'boardgames-es';
+const KEY = 'glossary';
 
 export async function getGlossary() {
-  const g = await readJson(file());
-  if (!g) throw Object.assign(new Error('No se encontró el glosario base'), { statusCode: 404 });
-  return normalizeGlossary({ ...g, id: GLOSSARY_ID });
+  const saved = await get('settings', KEY);
+  return normalizeGlossary({ ...(saved || base), id: GLOSSARY_ID });
 }
 
 export async function saveGlossary(data) {
   const clean = normalizeGlossary({ ...data, id: GLOSSARY_ID, name: data?.name || 'Juegos de mesa (base, español)' });
-  await writeJson(file(), clean);
+  await put('settings', KEY, clean);
   return clean;
+}
+
+/** Vuelve al glosario que trae la aplicación. */
+export async function resetGlossary() {
+  await del('settings', KEY);
+  return getGlossary();
 }
 
 export function normalizeGlossary(g) {
@@ -39,7 +46,7 @@ export function normalizeGlossary(g) {
   };
 }
 
-/** Glosario listo para usar (si falta el archivo, uno vacío). */
+/** Glosario listo para usar (si algo falla, uno vacío). */
 export async function loadGlossary() {
   try {
     return await getGlossary();

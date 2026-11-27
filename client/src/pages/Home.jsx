@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Trash2 } from 'lucide-react';
-import { api, uploadPdf } from '../api/client.js';
+import { createJob, deleteJob, listJobs, MAX_UPLOAD_MB, storageEstimate, useEngineState } from '../api/client.js';
 import { Alert, Button, Dot } from '../components/ui.jsx';
 import { ACTIVE, fmtBytes, fmtDate, STATUS_LABEL } from '../lib/format.js';
 
@@ -82,20 +82,24 @@ function Dropzone({ file, setFile, maxMb, disabled }) {
 
 function RecentJobs() {
   const qc = useQueryClient();
-  const { data: jobs = [] } = useQuery({ queryKey: ['jobs'], queryFn: () => api('/api/jobs'), refetchInterval: 5000 });
+  const { data: jobs = [] } = useQuery({ queryKey: ['jobs'], queryFn: listJobs, refetchInterval: 5000 });
+  const { data: storage } = useQuery({ queryKey: ['storage', jobs.length], queryFn: storageEstimate });
   const navigate = useNavigate();
   if (!jobs.length) return null;
   const remove = async (e, id) => {
     e.stopPropagation();
     if (!window.confirm('¿Borrar este trabajo y sus archivos?')) return;
-    await api(`/api/jobs/${id}`, { method: 'DELETE' });
+    await deleteJob(id);
     qc.invalidateQueries({ queryKey: ['jobs'] });
   };
   const color = (s) => (s === 'done' ? 'var(--color-good)' : s === 'failed' ? 'var(--color-proof)' : ACTIVE.includes(s) ? 'var(--color-tight)' : 'var(--color-ink-soft)');
   return (
     <section className="mx-auto max-w-[1100px] px-5 pb-16">
       <h2 className="font-cond text-2xl font-semibold">Trabajos recientes</h2>
-      <p className="text-sm text-ink-soft">Se borran automáticamente tras un día sin actividad.</p>
+      <p className="text-sm text-ink-soft">
+        Se guardan solo en este navegador; nada sale de tu equipo.
+        {storage?.usage ? ` Ocupan ${fmtBytes(storage.usage)}.` : ''}
+      </p>
       <ul className="mt-4 divide-y divide-rule border-y border-rule">
         {jobs.map((j) => (
           <li key={j.id}>
@@ -123,17 +127,16 @@ function RecentJobs() {
 
 export default function Home() {
   const navigate = useNavigate();
-  const { data: health, error: healthErr } = useQuery({ queryKey: ['health'], queryFn: () => api('/api/health') });
+  const engine = useEngineState();
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [up, setUp] = useState(0);
   const [err, setErr] = useState('');
 
   const start = async () => {
     setErr('');
     setBusy(true);
     try {
-      const job = await uploadPdf(file, setUp);
+      const job = await createJob(file);
       navigate(`/jobs/${job.id}`);
     } catch (e) {
       setErr(e.message);
@@ -145,7 +148,7 @@ export default function Home() {
     <>
       <section className="mx-auto grid max-w-[1100px] items-start gap-12 px-5 pt-12 pb-16 lg:grid-cols-[1fr_1fr] lg:gap-16 lg:pt-16">
         <div className="lg:order-2">
-          <Dropzone file={file} setFile={setFile} maxMb={health?.maxUploadMb || 100} disabled={busy} />
+          <Dropzone file={file} setFile={setFile} maxMb={MAX_UPLOAD_MB} disabled={busy} />
         </div>
         <div className="lg:order-1">
           <h1 className="font-cond text-5xl leading-[0.95] font-bold tracking-tight text-ink sm:text-6xl">
@@ -154,11 +157,11 @@ export default function Home() {
             en español.
           </h1>
           <p className="mt-4 max-w-[52ch] text-[17px] text-ink-soft">
-            Sube un PDF en inglés. Se traduce cada texto y se recompone en su caja original: ilustraciones, colores, íconos y diagramas quedan intactos.
+            Elige un PDF en inglés. Se traduce cada texto y se recompone en su caja original: ilustraciones, colores, íconos y diagramas quedan intactos.
           </p>
           <ol className="mt-8 max-w-[52ch] space-y-3 text-[15px]">
             {[
-              'Sube el PDF: se analizan todos sus textos.',
+              'Elige el PDF: se analizan todos sus textos.',
               'Copia el mensaje con los textos y pégalo en Claude, ChatGPT o Gemini.',
               'Pega aquí su respuesta: cada texto se maqueta en su sitio, en español latinoamericano.',
             ].map((t, i) => (
@@ -169,14 +172,9 @@ export default function Home() {
             ))}
           </ol>
 
-          {healthErr && (
+          {engine.state === 'error' && (
             <div className="mt-6">
-              <Alert>No hay conexión con el servidor. Ejecuta «npm run dev» en la carpeta del proyecto.</Alert>
-            </div>
-          )}
-          {health && !health.ok && (
-            <div className="mt-6">
-              <Alert>El motor PDF (Python) no responde. Ejecuta «npm run setup».</Alert>
+              <Alert>No se pudo cargar el motor PDF: {engine.msg} Recarga la página para intentarlo de nuevo.</Alert>
             </div>
           )}
           {err && (
@@ -185,11 +183,18 @@ export default function Home() {
             </div>
           )}
           <div className="mt-8 flex items-center gap-4">
-            <Button variant="proof" icon={FileUp} disabled={!file || (health && !health.ok)} busy={busy} onClick={start} className="h-12 px-6 text-[16px]">
-              {busy ? `Subiendo ${Math.round(up * 100)} %` : 'Analizar PDF'}
+            <Button variant="proof" icon={FileUp} disabled={!file || engine.state === 'error'} busy={busy} onClick={start} className="h-12 px-6 text-[16px]">
+              {busy ? 'Leyendo el PDF…' : 'Analizar PDF'}
             </Button>
             {!file && <span className="text-sm text-ink-soft">Primero elige un PDF.</span>}
           </div>
+          <p className="mt-4 text-sm text-ink-soft" aria-live="polite">
+            {engine.state === 'loading'
+              ? 'Preparando el motor PDF en tu navegador. La primera vez descarga unos 22 MB; después queda guardado.'
+              : engine.state === 'ready'
+                ? 'Motor PDF listo. El PDF se procesa en tu equipo, sin subirlo a ningún servidor.'
+                : 'El PDF se procesa en tu equipo, sin subirlo a ningún servidor.'}
+          </p>
         </div>
       </section>
       <RecentJobs />

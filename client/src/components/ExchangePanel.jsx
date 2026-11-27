@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardCopy, Download, Upload } from 'lucide-react';
-import { api } from '../api/client.js';
+import { applyExchange, downloadExchange, getExchange } from '../api/client.js';
 import { fmtNum } from '../lib/format.js';
 import { Alert, Button, inputCls } from './ui.jsx';
 
@@ -56,7 +56,7 @@ export default function ExchangePanel({ jobId, locked, onApplied, onGo }) {
   }, [report]);
   const { data: ex, isLoading } = useQuery({
     queryKey: ['exchange', jobId, parts, onlyPending],
-    queryFn: () => api(`/api/jobs/${jobId}/exchange?parts=${parts}${onlyPending ? '&onlyPending=1' : ''}`),
+    queryFn: () => getExchange(jobId, { parts: parts === 'auto' ? 'auto' : Number(parts), onlyPending }),
   });
 
   const apply = async () => {
@@ -64,7 +64,7 @@ export default function ExchangePanel({ jobId, locked, onApplied, onGo }) {
     setErr('');
     setReport(null);
     try {
-      const r = await api(`/api/jobs/${jobId}/exchange`, { method: 'POST', body: { json: pasted } });
+      const r = await applyExchange(jobId, pasted);
       setReport(r);
       if (r.applied) setPasted('');
       qc.invalidateQueries({ queryKey: ['exchange', jobId] });
@@ -151,13 +151,14 @@ export default function ExchangePanel({ jobId, locked, onApplied, onGo }) {
           </ul>
         )}
         {ex?.exported > 0 && (
-          <a
-            href={`/api/jobs/${jobId}/exchange/download${onlyPending ? '?onlyPending=1' : ''}`}
+          <button
+            type="button"
+            onClick={() => downloadExchange(jobId, { onlyPending }).catch((e) => setErr(e.message))}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
           >
             <Download className="size-3.5" aria-hidden />
             Descargar el JSON completo como archivo
-          </a>
+          </button>
         )}
       </section>
 

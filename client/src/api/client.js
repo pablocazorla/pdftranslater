@@ -1,65 +1,67 @@
-import { useEffect, useRef, useState } from 'react';
-
-/** Petición JSON con manejo de errores en español. */
-export async function api(path, { method = 'GET', body, signal } = {}) {
-  const init = { method, signal, headers: {} };
-  if (body instanceof FormData) init.body = body;
-  else if (body !== undefined) {
-    init.body = JSON.stringify(body);
-    init.headers['Content-Type'] = 'application/json';
-  }
-  let res;
-  try {
-    res = await fetch(path, init);
-  } catch {
-    throw new Error('No hay conexión con el servidor. Comprueba que esté en marcha (npm run dev).');
-  }
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-  return data;
-}
-
 /**
- * Sube un PDF mostrando el progreso de subida.
- * @returns {Promise<object>} trabajo creado
+ * Acceso de la interfaz a los trabajos. Todo ocurre en este navegador: el motor PDF corre
+ * en un Web Worker y los datos se guardan en IndexedDB (no hay servidor).
  */
-export function uploadPdf(file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/jobs');
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onload = () => {
-      let data = {};
-      try {
-        data = JSON.parse(xhr.responseText);
-      } catch {
-        /* vacío */
-      }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.error || `Error ${xhr.status}`));
-    };
-    xhr.onerror = () => reject(new Error('No se pudo subir el archivo. Comprueba la conexión con el servidor.'));
-    xhr.send(fd);
-  });
+import { useEffect, useRef, useState } from 'react';
+import { engineState, onEngineState, warmUp } from '../engine/engine.js';
+import { getPreview, subscribe } from '../engine/jobs.js';
+
+export * from '../engine/jobs.js';
+export { warmUp };
+
+/** Estado del motor PDF: { state: 'idle'|'loading'|'ready'|'error', msg }. */
+export function useEngineState() {
+  const [s, setS] = useState(engineState);
+  useEffect(() => onEngineState(setS), []);
+  return s;
 }
 
-/** Estado del trabajo en vivo por SSE. */
+/** Estado del trabajo en vivo (sustituye a los SSE del servidor). */
 export function useJobEvents(id, onJob) {
   const [live, setLive] = useState({ progress: null, warnings: [] });
   const cb = useRef(onJob);
   cb.current = onJob;
   useEffect(() => {
     if (!id) return undefined;
-    const es = new EventSource(`/api/jobs/${id}/events`);
-    es.addEventListener('job', (e) => cb.current?.(JSON.parse(e.data)));
-    es.addEventListener('progress', (e) => setLive((l) => ({ ...l, progress: JSON.parse(e.data) })));
-    es.addEventListener('warning', (e) => setLive((l) => ({ ...l, warnings: [...l.warnings, JSON.parse(e.data).msg].slice(-20) })));
-    return () => es.close();
+    setLive({ progress: null, warnings: [] });
+    return subscribe(id, ({ type, data }) => {
+      if (type === 'job') cb.current?.(data);
+      else if (type === 'progress') setLive((l) => ({ ...l, progress: data }));
+      else if (type === 'warning') setLive((l) => ({ ...l, warnings: [...l.warnings, data.msg].slice(-20) }));
+    });
   }, [id]);
   return live;
 }
 
-export const previewUrl = (id, page, variant, dpi, v) => `/api/jobs/${id}/pages/${page}/preview?variant=${variant}&dpi=${dpi}&v=${encodeURIComponent(v || '')}`;
+/**
+ * Vista PNG de una página como URL de objeto.
+ * @returns {string|false|undefined} URL; false si no hay vista; undefined mientras se carga
+ *          (mientras se carga una versión nueva se mantiene la anterior).
+ */
+export function usePreview(jobId, page, variant, dpi, version, enabled = true) {
+  const [url, setUrl] = useState(undefined);
+  const current = useRef(null);
+  useEffect(() => {
+    if (!enabled || !jobId || !page) return undefined;
+    let alive = true;
+    getPreview(jobId, variant, page, dpi)
+      .then((png) => {
+        if (!alive) return;
+        const next = png ? URL.createObjectURL(new Blob([png], { type: 'image/png' })) : false;
+        if (current.current) URL.revokeObjectURL(current.current);
+        current.current = next || null;
+        setUrl(next);
+      })
+      .catch(() => alive && setUrl(false));
+    return () => {
+      alive = false;
+    };
+  }, [jobId, page, variant, dpi, version, enabled]);
+  useEffect(
+    () => () => {
+      if (current.current) URL.revokeObjectURL(current.current);
+    },
+    [],
+  );
+  return enabled ? url : undefined;
+}

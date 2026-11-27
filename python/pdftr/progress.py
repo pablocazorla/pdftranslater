@@ -1,4 +1,4 @@
-"""Emisión de progreso en JSON-lines por stdout (lo consume el backend Node)."""
+"""Emisión de progreso en JSON-lines por stdout (lo lee el Web Worker del navegador)."""
 import json
 import sys
 

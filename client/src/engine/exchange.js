@@ -10,8 +10,9 @@
  * La importación también acepta el formato anterior {"texts":[{id, english_text, spanish_text}]}
  * y rescata las traducciones completas de una respuesta cortada.
  */
-import { TARGET_LANG, TARGET_LANG_NAME } from '../config.js';
-import { getJob, jobPath, readJson, withLock, writeJson } from './store.js';
+import { readJson, writeJson } from './db.js';
+import { TARGET_LANG, TARGET_LANG_NAME } from './constants.js';
+import { getJob, withLock } from './store.js';
 import { loadGlossary, relevantEntries } from './translator/glossary.js';
 import { translatableUnits } from './translator/units.js';
 import { validateTranslation } from './translator/validate.js';
@@ -88,9 +89,9 @@ function glossaryFor(glossary, texts) {
 // ------------------------------------------------------------------ exportar
 async function loadContext(id) {
   const job = await getJob(id);
-  const ir = await readJson(jobPath(id, 'ir.json'));
-  if (!ir) throw Object.assign(new Error('El PDF aún no se ha analizado'), { statusCode: 409 });
-  const tr = (await readJson(jobPath(id, 'translations.json'))) || { units: {}, overrides: {} };
+  const ir = await readJson(id, 'ir.json');
+  if (!ir) throw new Error('El PDF aún no se ha analizado');
+  const tr = (await readJson(id, 'translations.json')) || { units: {}, overrides: {} };
   tr.units ||= {};
   tr.overrides ||= {};
   return { job, ir, tr };
@@ -235,7 +236,7 @@ function salvageLegacy(s) {
  */
 export function parseLenient(raw) {
   const s = String(raw || '').trim();
-  if (!s) throw Object.assign(new Error('Pega primero el JSON que te devolvió la IA.'), { statusCode: 400 });
+  if (!s) throw new Error('Pega primero el JSON que te devolvió la IA.');
   const blocks = [...s.matchAll(/```(?:json)?\s*([\s\S]*?)(?:```|$)/gi)].map((m) => m[1]);
   const candidates = [...blocks, s];
   const a = s.indexOf('{');
@@ -270,10 +271,7 @@ export function parseLenient(raw) {
     const { pairs, complete } = salvageObject(src);
     if (pairs.length) return { pairs, truncated: !complete, format: 'map' };
   }
-  throw Object.assign(
-    new Error('No se pudo leer ninguna traducción. Comprueba que pegaste la respuesta de la IA completa (un objeto JSON como {"4.1":"…"}).'),
-    { statusCode: 400 },
-  );
+  throw new Error('No se pudo leer ninguna traducción. Comprueba que pegaste la respuesta de la IA completa (un objeto JSON como {"4.1":"…"}).');
 }
 
 /**
@@ -331,7 +329,7 @@ export async function importExchange(id, raw, { overwriteEdited = true } = {}) {
       rep.applied++;
       rep.pages.add(u.page);
     }
-    await writeJson(jobPath(id, 'translations.json'), tr);
+    await writeJson(id, 'translations.json', tr);
     const all = [...units.values()];
     rep.translated = all.filter((u) => tr.units[u.id]?.text && tr.units[u.id].status !== 'keep').length;
     rep.total = all.length;

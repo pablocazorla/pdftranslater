@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
-import { api } from '../api/client.js';
+import { checkFonts, getFontMap, listFontFiles, saveFontMap } from '../api/client.js';
 import { Alert, Button, inputCls } from './ui.jsx';
 
 const VARIANTS = [
@@ -15,9 +15,9 @@ const VARIANTS = [
 
 export default function FontMapEditor({ originalFonts, busy, onRerender }) {
   const qc = useQueryClient();
-  const { data: map } = useQuery({ queryKey: ['fontmap'], queryFn: () => api('/api/fonts/map') });
-  const { data: files = [] } = useQuery({ queryKey: ['fontfiles'], queryFn: () => api('/api/fonts/files') });
-  const { data: check } = useQuery({ queryKey: ['fontcheck'], queryFn: () => api('/api/fonts/check') });
+  const { data: map } = useQuery({ queryKey: ['fontmap'], queryFn: getFontMap });
+  const { data: files = [] } = useQuery({ queryKey: ['fontfiles'], queryFn: listFontFiles });
+  const { data: check } = useQuery({ queryKey: ['fontcheck'], queryFn: checkFonts });
   const [m, setM] = useState(null);
   const [msg, setMsg] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -44,7 +44,7 @@ export default function FontMapEditor({ originalFonts, busy, onRerender }) {
     setSaving(true);
     setMsg(null);
     try {
-      await api('/api/fonts/map', { method: 'PUT', body: m });
+      await saveFontMap(m);
       qc.invalidateQueries({ queryKey: ['fontmap'] });
       qc.invalidateQueries({ queryKey: ['fontcheck'] });
       setMsg({ tone: 'ok', text: 'Guardado. Vuelve a maquetar para ver el cambio.' });
@@ -61,7 +61,7 @@ export default function FontMapEditor({ originalFonts, busy, onRerender }) {
       <div className="scroll-thin flex-1 space-y-6 overflow-y-auto p-4 text-sm">
         <p className="text-ink-soft">
           Las fuentes del PDF están incrustadas solo con las letras del inglés (sin ñ ni tildes), así que cada una se sustituye por una fuente libre del mismo estilo. Para usar
-          tus propias fuentes con licencia, colócalas en <code>fonts/custom/</code> y asígnalas aquí.
+          tus propias fuentes con licencia, colócalas en <code>fonts/custom/</code>, vuelve a arrancar la aplicación y asígnalas aquí.
         </p>
         {originalFonts.length > 0 && (
           <section>

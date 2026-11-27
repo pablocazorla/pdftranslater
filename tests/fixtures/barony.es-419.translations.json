@@ -976,71 +976,61 @@
    "notes": []
   },
   "p9-u13": {
-   "text": "⟦a2⟧ Cada jugador toma las 5 fichas de control",
+   "text": "⟦a2⟧ Cada jugador toma las 5 fichas de control de su color.<br>⟦a3⟧ Roba al azar 5 losetas de hechizo y colócalas boca arriba junto al tablero. Devuelve a la caja los 4 hechizos sobrantes; no se usarán.<br>⟦a4⟧ Coloca las fichas de magia cerca del tablero, formando una reserva general.",
    "status": "auto",
    "notes": []
   },
   "p9-u14": {
-   "text": "de su color.<br>⟦a3⟧ Roba al azar 5 losetas de hechizo y colócalas boca arriba junto",
-   "status": "auto",
-   "notes": []
-  },
-  "p9-u15": {
-   "text": "al tablero. Devuelve a la caja los 4 hechizos sobrantes; no se usarán.<br>⟦a4⟧ Coloca las fichas de magia cerca del tablero, formando una reserva general.",
-   "status": "auto",
-   "notes": []
-  },
-  "p9-u16": {
    "text": "Colocación de las primeras ciudades y caballeros:",
    "status": "auto",
    "notes": []
   },
-  "p9-u17": {
+  "p9-u15": {
    "text": "Durante la preparación, además de las restricciones habituales, no se pueden colocar ciudades adyacentes a un Lugar misterioso (aunque sí es posible durante la partida, con la Acción D: Nueva ciudad).",
    "status": "auto",
    "notes": []
   },
-  "p9-u18": {
+  "p9-u16": {
    "text": "Exploración de lugares misteriosos",
    "status": "auto",
    "notes": []
   },
-  "p9-u19": {
+  "p9-u17": {
    "text": "Cada vez que un caballero entra en un lugar misterioso, su dueño coloca una ficha de control en el lugar y recibe fichas de magia, que podrá usar para lanzar hechizos en un turno posterior.",
    "status": "auto",
    "notes": []
   },
-  "p9-u20": {
+  "p9-u18": {
    "text": "El jugador recibe:",
    "status": "auto",
    "notes": []
   },
-  "p9-u21": {
+  "p9-u19": {
    "text": "⟦a5⟧ <b>3 fichas de magia</b> si es el primero en visitar el lugar (es decir, si aún no hay ninguna ficha de control)<br>⟦a6⟧<b> 2 fichas de magia</b> si es el segundo en visitarlo<br>⟦a7⟧ <b>1 ficha de magia</b> si es el tercero en visitarlo",
    "status": "auto",
    "notes": []
   },
-  "p9-u22": {
+  "p9-u20": {
    "text": "Cambios en el desarrollo",
    "status": "auto",
    "notes": []
   },
-  "p9-u23": {
+  "p9-u21": {
    "text": "Un lugar misterioso admite como máximo 3 fichas de control. Si después un caballero entra en él, el jugador no coloca ficha de control y el lugar ya no da fichas de magia.",
    "status": "auto",
    "notes": []
   },
-  "p9-u24": {
+  "p9-u22": {
    "text": "<b>Importante: </b>Una vez que un jugador ha colocado una ficha de control en un lugar misterioso, no puede colocar una segunda en el mismo lugar y, por tanto, no puede volver a recibir fichas de magia de él. Esto también significa que en partidas de 2 jugadores cada lugar misterioso admite como máximo 2 fichas de control (una por jugador).",
    "status": "auto",
    "notes": []
   },
-  "p9-u25": {
+  "p9-u23": {
    "text": "Al final de la partida, cada ficha de control en un lugar misterioso da 3 puntos de victoria a su dueño (como indican las fichas).",
    "status": "auto",
    "notes": []
   },
-  "p9-u26": {
+  "p9-u24": {
    "text": "El jugador verde mueve su caballero a un Lugar misterioso y coloca en él una ficha de control. Recibe 3 fichas de magia por ser el primero en este espacio.",
    "status": "auto",
    "notes": []

@@ -1,15 +1,18 @@
-// Prueba E2E en navegador: subir PDF → copiar el mensaje para la IA → pegar la respuesta
-// → revisar → editar y mover un texto → descargar.
-// Requiere el servidor en marcha con el cliente compilado (npm run build && npm start)
-// y Chrome/Chromium instalado (CHROME_PATH) o `npx playwright install chromium`.
+// Prueba E2E en navegador: elegir PDF → copiar el mensaje para la IA → pegar la respuesta
+// → revisar → editar y mover un texto → elegir fuente (con vista previa), ancho y color,
+// eliminar un texto → descargar
+// → recargar → cancelar y reintentar → borrar.
+// Todo ocurre en el navegador (motor PDF en WebAssembly). Requiere la aplicación servida
+// (npm run build && npm run preview, o npm run dev) y Chrome/Chromium (CHROME_PATH).
 // Uso: node tests/e2e/browser.e2e.mjs [url] [carpeta_capturas]
+// Con E2E_PDF=<ruta> se guarda el PDF descargado (para compararlo con el motor nativo).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const base = process.argv[2] || 'http://127.0.0.1:3001';
+const base = process.argv[2] || 'http://127.0.0.1:4173';
 const shots = process.argv[3] || null;
 const candidates = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const executablePath = candidates.find((p) => p && fs.existsSync(p));
@@ -33,7 +36,7 @@ await page.locator('input[type=file]').setInputFiles(path.join(root, 'tests/fixt
 await snap('01-inicio');
 await page.getByRole('button', { name: 'Analizar PDF' }).click();
 await page.waitForURL(/\/jobs\//);
-await page.getByRole('heading', { name: /1\. Copia/ }).waitFor({ timeout: 180000 });
+await page.getByRole('heading', { name: /1\. Copia/ }).waitFor({ timeout: 300000 });
 await page.waitForTimeout(1500);
 await snap('02-json');
 
@@ -67,6 +70,32 @@ await page.keyboard.press('Shift+ArrowDown');
 await settle();
 await snap('04-editado');
 
+// 4b. cambiar color y fuente de un texto, y eliminar otro
+await page.locator('[data-unit="p4-u03"] > button').click();
+await page.getByRole('button', { name: /^Fuente:/ }).click();
+const garamond = page.getByRole('option', { name: /EB Garamond/ });
+await garamond.getByText(/Cabe|Ajustado|No cabe|Reducido|Desborda/).waitFor({ timeout: 30000 }); // muestra medida
+await snap('04a-fuentes');
+await garamond.click();
+await settle();
+// estrechar la caja arrastrando su borde (100 px a la izquierda)
+const handle = page.getByRole('slider', { name: 'Ancho de la caja' });
+const hb = await handle.boundingBox();
+await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+await page.mouse.down();
+await page.mouse.move(hb.x - 100, hb.y + hb.height / 2, { steps: 8 });
+await page.mouse.up();
+await settle();
+const w = Number(await page.getByLabel('Ancho (pt)').inputValue());
+if (!(w > 100 && w < 450)) throw new Error(`Ancho inesperado tras arrastrar: ${w}`);
+await page.getByLabel('Color del texto').fill('#d0021b');
+await settle();
+await page.locator('[data-unit="p4-u05"] > button').click();
+await page.getByRole('button', { name: 'Eliminar texto' }).click();
+await settle();
+await page.getByRole('button', { name: 'Restaurar texto' }).waitFor();
+await snap('04b-estilo-y-eliminado');
+
 // 5. comparar, informe, glosario y fuentes
 await page.getByRole('button', { name: 'Comparar' }).click();
 await page.waitForTimeout(1200);
@@ -77,8 +106,35 @@ for (const [tab, name] of [['Informe', '05-informe'], ['Glosario', '06-glosario'
 }
 
 // 6. descargar
-const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar PDF' }).click()]);
+const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar PDF' }).click()]);
 const head = fs.readFileSync(await dl.path()).subarray(0, 5).toString();
+if (process.env.E2E_PDF) fs.copyFileSync(await dl.path(), process.env.E2E_PDF);
+
+// 7. los trabajos se guardan en el navegador: al recargar siguen ahí, con sus traducciones
+await page.reload();
+await page.getByRole('tab', { name: 'Textos' }).click();
+await page.getByText('279 de 279').waitFor({ timeout: 60000 });
+await page.getByRole('img', { name: /Página 4 traducida/ }).first().waitFor();
+
+// 8. cancelar un análisis en curso y reintentarlo
+await page.goto(base);
+await page.locator('input[type=file]').setInputFiles(path.join(root, 'tests/fixtures/barony.pdf'));
+await page.getByRole('button', { name: 'Analizar PDF' }).click();
+await page.waitForURL(/\/jobs\//);
+await page.getByRole('button', { name: 'Cancelar' }).click();
+await page.getByText('Cancelado').first().waitFor({ timeout: 30000 });
+await page.getByRole('button', { name: 'Reintentar' }).click();
+await page.getByRole('heading', { name: /1\. Copia/ }).waitFor({ timeout: 300000 });
+await snap('08-reintentado');
+
+// 9. borrar los dos trabajos desde el inicio
+await page.goto(base);
+page.on('dialog', (d) => d.accept());
+for (let i = 0; i < 2; i++) {
+  await page.getByRole('button', { name: /Borrar barony\.pdf/ }).first().click();
+  await page.waitForTimeout(500);
+}
+if (await page.getByRole('button', { name: /Borrar barony\.pdf/ }).count()) throw new Error('No se borraron los trabajos');
 await browser.close();
 if (head !== '%PDF-') throw new Error('La descarga no es un PDF');
 const relevant = errors.filter((e) => !/favicon/.test(e));

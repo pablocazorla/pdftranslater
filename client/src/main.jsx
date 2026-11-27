@@ -7,6 +7,11 @@ import Layout from './components/Layout.jsx';
 import Home from './pages/Home.jsx';
 import JobPage from './pages/JobPage.jsx';
 import NotFound from './pages/NotFound.jsx';
+import { recoverInterrupted, warmUp } from './api/client.js';
+
+// El motor PDF empieza a cargarse en segundo plano en cuanto se abre la aplicación.
+warmUp();
+recoverInterrupted().catch(() => {});
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 

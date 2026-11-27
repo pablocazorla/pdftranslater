@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildPrompt, longId, parseLenient, salvageObject, shortId } from '../src/services/exchange.js';
-import { checkGlossary, normalizeGlossary } from '../src/services/translator/glossary.js';
-import { validateTranslation } from '../src/services/translator/validate.js';
+import { buildPrompt, longId, parseLenient, salvageObject, shortId } from '../src/engine/exchange.js';
+import { checkGlossary, normalizeGlossary } from '../src/engine/translator/glossary.js';
+import { validateTranslation } from '../src/engine/translator/validate.js';
 
 const glossary = normalizeGlossary({
   id: 't',
