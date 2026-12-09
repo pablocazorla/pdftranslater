@@ -5,6 +5,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from .raster import NeedModule
 from .progress import emit
 
 
@@ -31,6 +32,22 @@ def cmd_qa(a):
     from .qa import run_qa
     rep = run_qa(a.job, ocr=not a.no_ocr)
     emit("done", stage="qa", summary=rep["summary"])
+
+
+def cmd_ocr_prep(a):
+    """Rasteriza para el OCR las páginas cuyo texto está convertido en trazos."""
+    from .ocr import prepare
+    pages = [int(x) for x in a.pages.split(",")] if a.pages else None
+    res = prepare(a.job, pages)
+    emit("done", stage="ocr-prep", **res)
+
+
+def cmd_ocr_apply(a):
+    """Crea los textos a partir del resultado del OCR (JSON por stdin)."""
+    import json
+    from .ocr import apply
+    res = apply(a.job, json.loads(sys.stdin.read() or "{}"))
+    emit("done", stage="ocr-apply", **res)
 
 
 def cmd_fit(a):
@@ -92,11 +109,17 @@ def main(argv=None):
     s = sub.add_parser("qa"); s.add_argument("--job", required=True); s.add_argument("--no-ocr", action="store_true")
     s.set_defaults(fn=cmd_qa)
     s = sub.add_parser("fit"); s.add_argument("--job", required=True); s.set_defaults(fn=cmd_fit)
+    s = sub.add_parser("ocr-prep"); s.add_argument("--job", required=True); s.add_argument("--pages", default="")
+    s.set_defaults(fn=cmd_ocr_prep)
+    s = sub.add_parser("ocr-apply"); s.add_argument("--job", required=True); s.set_defaults(fn=cmd_ocr_apply)
     s = sub.add_parser("fonts-check"); s.set_defaults(fn=cmd_fonts_check)
     s = sub.add_parser("info"); s.set_defaults(fn=cmd_info)
     a = p.parse_args(argv)
     try:
         a.fn(a)
+    except NeedModule as e:  # el navegador descarga el módulo y repite la orden
+        emit("need", module=e.module)  # sin sys.exit: no es un fallo
+        return
     except Exception as e:
         emit("error", message=str(e), trace=traceback.format_exc(limit=4))
         sys.exit(1)

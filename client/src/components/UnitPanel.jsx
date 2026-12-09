@@ -216,8 +216,15 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
   return (
     <div className="space-y-3 border-t border-rule bg-sheet p-4">
       <div>
-        <p className="mb-1 text-xs text-ink-soft">Original</p>
+        <p className="mb-1 text-xs text-ink-soft">
+          Original{unit.ocr ? ` · leído con OCR (confianza ${Math.round(unit.ocr.conf)} %)` : ''}
+        </p>
         <p className="text-sm leading-snug text-ink select-text">{readable(unit.source)}</p>
+        {unit.ocr?.missed && (
+          <p className="mt-2 text-xs text-proof">
+            Puede que el OCR no haya leído todo el texto de esta caja: compáralo con la página original y completa la traducción si falta algo.
+          </p>
+        )}
       </div>
       {unit.deleted ? (
         <div className="space-y-2">

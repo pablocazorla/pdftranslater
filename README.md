@@ -6,6 +6,7 @@ Traduce reglamentos de juegos de mesa en PDF del inglés al **español latinoame
 
 - **Aplicación:** Vite + React (JS) + Tailwind CSS 4
 - **Motor PDF:** Python (`python/pdftr`) con PyMuPDF, ejecutado con [Pyodide](https://pyodide.org) y [`@bentopdf/pymupdf-wasm`](https://www.npmjs.com/package/@bentopdf/pymupdf-wasm)
+- **OCR** (para PDF con el texto convertido en trazos): [Tesseract.js](https://github.com/naptha/tesseract.js)
 - **Traducción:** con cualquier IA de chat (Claude, ChatGPT, Gemini…) copiando y pegando un JSON. No necesita clave de API.
 
 La traducción siempre es al español latinoamericano, tratando al jugador de «tú», con el glosario de juegos de mesa (`glossaries/boardgames-es.json`).
@@ -67,6 +68,7 @@ Las etapas **extract**, **render** y **qa** son el motor Python `pdftr`, ejecuta
 
 | Etapa | Qué hace |
 |-------|----------|
+| **OCR** (si hace falta) | Algunos PDF no tienen texto real: cada letra es un trazo vectorial. Esas páginas se leen con OCR (Tesseract.js, en el navegador) y cada línea se asocia a los trazos de sus letras: de ahí salen el color exacto, la línea base, el tamaño y las zonas donde borrar. Al maquetar se eliminan solo esos trazos; cajas, íconos e ilustraciones quedan intactos. |
 | **extract** | Lee spans, fuentes, colores y posiciones. Agrupa en unidades (párrafos, títulos, rótulos), detecta columnas, texto en curva, íconos tipográficos e insignias numeradas, y mide el espacio libre alrededor de cada caja. |
 | **intercambio JSON** | Exporta los textos y las instrucciones para la IA (con el glosario filtrado), y valida e importa la respuesta: marcadores, etiquetas, números y glosario. |
 | **render** | Borra **solo el texto** (redacción sin tocar imágenes ni vectores) y recompone con un motor tipográfico propio. Si el texto no cabe, prueba en este orden: interlineado, crecer la caja, *tracking*, tamaño. Si aun así no cabe, pide una versión más corta. Los íconos e insignias se redibujan con **su fuente original** y se mueven con el texto. El texto nuevo va en la capa «Text» del PDF. |
@@ -117,10 +119,30 @@ Resultados con `tests/fixtures/barony.pdf` (12 páginas, 15 MB):
 - **Tiempos en el navegador:** el análisis inicial (analizar, maquetar, verificar y generar las vistas) tarda unos 20 s; re-maquetar tras editar, unos 5 s. Medir un texto mientras se escribe es instantáneo.
 - **Memoria:** el motor usa unos 260 MB con un PDF de 15 MB.
 
+### Texto convertido en trazos (OCR)
+
+Si una página no tiene texto real pero sí muchas letras dibujadas como trazos, el análisis la lee con OCR. Ocurre solo: no hay que activarlo.
+
+- La primera vez descarga unos 7 MB más (Tesseract.js y el modelo de inglés), alojados en la propia aplicación.
+- Tarda unos 4 s por página. Por ejemplo, un reglamento de 9 páginas se analiza en unos 2 minutos.
+- La fuente original no se conoce: se usa la sustituta por defecto, calibrada al ancho del original, y se puede cambiar con el selector de fuentes.
+- El panel de **Textos** indica qué textos se leyeron con OCR y avisa cuando parece que el OCR se saltó alguna palabra, para compararlo con el original.
+- El texto sobre una curva (dentro de íconos redondos) y los títulos muy decorados se dejan como están.
+- Una frase de otro color dentro de un párrafo (por ejemplo, en rojo) toma el color del párrafo; se puede volver a colorear el texto entero desde **Estilo**.
+
+### Páginas que son una imagen (escaneos)
+
+Si una página es una sola imagen (un escaneo o un PDF «aplanado»), el texto también se lee con OCR. Al maquetar, en cada texto se detectan los píxeles de las letras y se pintan con el color del fondo que las rodea; si el fondo tiene dibujo, se rellenan con *inpainting* (OpenCV). La imagen corregida reemplaza a la original dentro del PDF.
+
+- Estas páginas necesitan numpy (unos 12 MB) y, si hay texto sobre fondos con dibujo, OpenCV (unos 12 MB). Se descargan solo cuando hacen falta, una vez por sesión.
+- El color, el tamaño, la línea base y la negrita salen de los píxeles. Un texto traducido más largo solo crece hacia zonas de fondo liso, así no tapa las ilustraciones.
+- Las palabras que el OCR no leyó quedan en la imagen y el panel avisa. Revisa los títulos con letras decorativas y los textos pegados a íconos.
+
 ## Limitaciones conocidas
 
-- El **texto dentro de imágenes rasterizadas** (cartas, hojas de jugador) no se traduce, y en el navegador no hay OCR para señalarlo.
-- **PDFs escaneados** (sin texto real) o **cifrados**: no soportados.
+- El **texto dentro de imágenes pequeñas** (cartas o fotos insertadas en una página con texto real) no se traduce: solo se leen con OCR las páginas que son una imagen completa o que tienen las letras en trazos.
+- El OCR puede leer mal o saltarse palabras pequeñas o de colores poco contrastados. Revisa los textos marcados en el panel.
+- **PDFs cifrados**: no soportados.
 - El texto minúsculo decorativo (< 4 pt) se deja intacto.
 - La segmentación es heurística: en maquetaciones muy irregulares puede unir o separar textos de forma imperfecta. Se puede corregir editando cada texto.
 - Los PDFs muy grandes pueden agotar la memoria del navegador, sobre todo en móviles.
@@ -128,4 +150,4 @@ Resultados con `tests/fixtures/barony.pdf` (12 páginas, 15 MB):
 ## Licencias
 
 - **PyMuPDF** y su compilación a WebAssembly (`@bentopdf/pymupdf-wasm`) se distribuyen bajo **AGPL-3.0** (o licencia comercial de Artifex). Al publicar la aplicación en la web estás distribuyendo PyMuPDF: el código de la aplicación debe estar disponible bajo AGPL, o necesitas la licencia comercial.
-- Pyodide: MPL-2.0. Fuentes incluidas: SIL Open Font License (ver `fonts/LICENSE-*.txt`).
+- Pyodide: MPL-2.0. Tesseract.js y su modelo de inglés: Apache-2.0 / MIT. Fuentes incluidas: SIL Open Font License (ver `fonts/LICENSE-*.txt`).

@@ -36,6 +36,7 @@ async function boot() {
     fetchBytes(`${BASE}${manifest.app}?v=${manifest.version}`, 'el motor de traducción'),
   ]);
   py = instance;
+  extras = manifest.extras || {};
   status('loading', 'Preparando el motor PDF…');
   manifest.wheels.forEach((w, i) => py.unpackArchive(files[i], 'wheel'));
   py.unpackArchive(files[files.length - 1], 'zip', { extractDir: '/app' });
@@ -52,10 +53,28 @@ from pdftr import cli, extract, render, qa, preview, layout
   status('ready', '');
 }
 
+// módulos que se descargan solo cuando una orden los pide (páginas escaneadas)
+let extras = {};
+const loadedExtras = new Set();
+const EXTRA_LABEL = { numpy: 'numpy', cv2: 'OpenCV' };
+
+async function loadExtra(name, reqId) {
+  const deps = name === 'cv2' && !loadedExtras.has('numpy') ? ['numpy', 'cv2'] : [name];
+  for (const dep of deps) {
+    const label = EXTRA_LABEL[dep] || dep;
+    self.postMessage({ type: 'event', reqId, ev: { event: 'progress', page: 0, total: 1, msg: `Descargando ${label} para las páginas escaneadas…` } });
+    const files = await Promise.all(extras[dep].map((w) => fetchBytes(`${BASE}${w}`, label)));
+    files.forEach((f) => py.unpackArchive(f, 'wheel'));
+    py.runPython('import importlib; importlib.invalidate_caches()');
+    loadedExtras.add(dep);
+  }
+}
+
 // --------------------------------------------------------------------------- archivos
 const JOB_FILES = ['input.pdf', 'ir.json', 'translations.json', 'out.pdf', 'render_report.json', 'qa_report.json'];
 const OUTPUTS = {
   extract: ['ir.json'],
+  'ocr-apply': ['ir.json'],
   render: ['out.pdf', 'render_report.json'],
   qa: ['qa_report.json'],
 };
@@ -121,6 +140,7 @@ async function runCommand({ reqId, cmd, jobId, args = [], input }) {
   const dir = jobId ? await mount(jobId) : null;
   let done = null;
   let error = null;
+  let need = null;
   py.setStdout({
     batched: (line) => {
       let ev;
@@ -131,26 +151,44 @@ async function runCommand({ reqId, cmd, jobId, args = [], input }) {
       }
       if (ev.event === 'done') done = ev;
       else if (ev.event === 'error') error = ev;
+      else if (ev.event === 'need') need = ev.module;
       else self.postMessage({ type: 'event', reqId, ev });
     },
   });
   py.setStderr({ batched: (line) => console.warn('[pdftr]', line) });
-  const stdin = input === undefined ? '' : typeof input === 'string' ? input : JSON.stringify(input);
-  let consumed = false;
-  py.setStdin({ stdin: () => (consumed ? null : ((consumed = true), stdin)) });
+  // entrada por stdin (p. ej. el resultado del OCR, que puede ocupar varios MB): se entrega
+  // por bloques en el búfer que pide Python
+  const bytes = new TextEncoder().encode(input === undefined ? '' : typeof input === 'string' ? input : JSON.stringify(input));
+  let pos = 0;
+  py.setStdin({
+    read(buf) {
+      const n = Math.min(buf.length, bytes.length - pos);
+      buf.set(bytes.subarray(pos, pos + n));
+      pos += n;
+      return n;
+    },
+  });
   const argv = [cmd, ...(dir ? ['--job', dir] : []), ...args];
   try {
     py.globals.set('_argv', py.toPy(argv));
     await py.runPythonAsync('cli.main(list(_argv))');
   } catch (e) {
     // cli.main termina con sys.exit(1) tras emitir el evento de error
-    if (!error) error = { message: String(e?.message || e).split('\n').filter(Boolean).slice(-1)[0] };
+    if (!error && !need) error = { message: String(e?.message || e).split('\n').filter(Boolean).slice(-1)[0] };
+  }
+  // la orden necesita un módulo que no viene con el motor (numpy, OpenCV): se descarga una
+  // sola vez y se repite la orden
+  if (need && !error) {
+    if (!extras[need] || loadedExtras.has(need)) throw new Error(`El motor no pudo cargar el módulo ${need}.`);
+    await loadExtra(need, reqId);
+    return runCommand({ reqId, cmd, jobId, args, input });
   }
   if (error) throw new Error(error.message);
   if (!done) throw new Error(`El motor no terminó la orden «${cmd}».`);
   if (jobId) {
-    const rels = cmd === 'preview' ? done.files || [] : OUTPUTS[cmd] || [];
+    const rels = cmd === 'preview' || cmd === 'ocr-prep' ? done.files || [] : OUTPUTS[cmd] || [];
     await persist(jobId, dir, rels);
+    if (cmd === 'ocr-apply') rmTree(`${dir}/ocr`); // las imágenes del OCR ya no hacen falta
   }
   return done;
 }

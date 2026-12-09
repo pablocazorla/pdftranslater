@@ -11,6 +11,7 @@ import * as engine from './engine.js';
 import { del, delFile, delFiles, get, getFile, listFiles, put, putFiles, readJson, writeJson } from './db.js';
 import { ACTIVE, MAX_UPLOAD_MB, TARGET_LANG } from './constants.js';
 import { exportExchange, importExchange } from './exchange.js';
+import { recognizePages, releaseOcr } from './ocr.js';
 import { deleteJob as removeJob, getJob, listJobs, newId, publish, putJob, subscribe, updateJob, withLock } from './store.js';
 
 export { ACTIVE, getJob, listJobs, subscribe, MAX_UPLOAD_MB };
@@ -62,8 +63,10 @@ function warn(id, msg) {
   }).catch(() => {});
 }
 
-const pyEvents = (id, stage) => (ev) => {
-  if (ev.event === 'progress') reportProgress(id, stage, ev.page / Math.max(ev.total, 1), ev.msg);
+/** Eventos del motor → progreso. `range`: tramo de la etapa que ocupa esta orden (0–1). */
+const pyEvents = (id, stage, range = [0, 1]) => (ev) => {
+  const f = ev.page / Math.max(ev.total, 1);
+  if (ev.event === 'progress') reportProgress(id, stage, range[0] + (range[1] - range[0]) * f, ev.msg);
   else if (ev.event === 'warning') warn(id, ev.msg);
 };
 
@@ -114,10 +117,35 @@ const checkAbort = (signal) => {
 
 async function stageAnalyze(id, signal) {
   await setStatus(id, 'analyzing');
-  const res = await engine.run('extract', { jobId: id, onEvent: pyEvents(id, 'analyzing') });
+  const res = await engine.run('extract', { jobId: id, onEvent: pyEvents(id, 'analyzing', [0, 0.2]) });
   checkAbort(signal);
+  let stats = res.stats;
+  // Páginas cuyo texto está convertido en trazos: se leen con OCR
+  const prep = await engine.run('ocr-prep', { jobId: id, onEvent: pyEvents(id, 'analyzing', [0.2, 0.3]) });
+  checkAbort(signal);
+  if (prep.pages?.length) {
+    try {
+      const results = await recognizePages(
+        prep,
+        async (pno) => {
+          const png = await getFile(id, `ocr/p${pno}.png`);
+          if (!png) throw new Error(`Falta la imagen de la página ${pno} para el OCR`);
+          return png;
+        },
+        (done, total, pno) => reportProgress(id, 'analyzing', 0.3 + 0.6 * (done / total), `Reconociendo el texto de las páginas (OCR): ${done} de ${total}`),
+        signal,
+      );
+      checkAbort(signal);
+      const applied = await engine.run('ocr-apply', { jobId: id, input: results, onEvent: pyEvents(id, 'analyzing', [0.9, 1]) });
+      stats = applied.stats;
+    } finally {
+      await releaseOcr();
+      await delFiles(id, 'ocr/');
+    }
+  }
+  if (!stats?.translatable) warn(id, 'No se encontró texto para traducir en este PDF.');
   await updateJob(id, (j) => {
-    j.stats = res.stats;
+    j.stats = stats;
     j.pages = res.pages;
   });
   if (!(await getFile(id, 'translations.json'))) await writeJson(id, 'translations.json', { target_lang: TARGET_LANG, units: {}, overrides: {} });
@@ -295,6 +323,7 @@ export async function cancelJob(id) {
   if (c) {
     c.abort();
     engine.cancel(id);
+    releaseOcr().catch(() => {});
   } else {
     const j = await getJob(id);
     if (j && ACTIVE.includes(j.status)) await setStatus(id, 'cancelled');
@@ -345,6 +374,7 @@ export async function getUnits(id, page = null) {
         text: t?.text || null,
         status: t?.status ?? null,
         deleted: Boolean(t?.deleted),
+        ocr: u.ocr || null, // texto leído con OCR: {conf, missed?}
         notes: t?.notes || [],
         previous: t?.previous || null,
         override: tr.overrides?.[u.id] || null,

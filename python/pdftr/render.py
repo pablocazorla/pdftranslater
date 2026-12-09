@@ -9,6 +9,7 @@ from .atoms import OriginalFonts, badge_line_baseline, badge_width, draw_badge, 
 from .extract import open_pdf
 from .fonts import FontMap
 from .layout import FontSet, apply_width, fit, strip_markup
+from .raster import erase as erase_raster
 from .progress import progress, warning
 from .rawtext import RawGlyphWriter
 
@@ -17,6 +18,20 @@ def load_json(path, default=None):
     if p.exists():
         return json.loads(p.read_text(encoding="utf-8"))
     return default
+
+
+def non_overlapping_groups(rects):
+    """Reparte rectángulos en grupos sin solapes dentro de cada grupo (coloreado voraz)."""
+    groups = []
+    for r in sorted(rects, key=lambda r: (r.y0, r.x0)):
+        for g in groups:
+            # los grupos están ordenados por y: basta mirar los últimos rectángulos
+            if not any(r.intersects(o) for o in g[-60:]):
+                g.append(r)
+                break
+        else:
+            groups.append([r])
+    return groups
 
 
 def unit_text(unit, translations):
@@ -64,6 +79,10 @@ def render(job_dir, fm=None, out_name="out.pdf"):
             page.remove_rotation()
         units = [u for u in pinfo["units"] if effective_translate(u, translations)]
         atoms = {a["id"]: a for a in pinfo.get("atoms", [])}
+        # 0) páginas imagen (escaneos): se borra el texto sobre los píxeles de la imagen
+        rzones = [z for u in units for z in u.get("raster_erase", [])]
+        if rzones:
+            erase_raster(doc, page, rzones)
         # 1) redacción del texto original (solo texto; imágenes y vectores intactos)
         for u in units:
             for r in u["redact_rects"]:
@@ -73,6 +92,20 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 images=pymupdf.PDF_REDACT_IMAGE_NONE,
                 graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                 text=pymupdf.PDF_REDACT_TEXT_REMOVE,
+            )
+        # 1b) letras convertidas en trazos (textos del OCR): se borran solo los trazos que
+        #     quedan completamente dentro de sus zonas; cajas, íconos y dibujos se conservan
+        #     MuPDF decide cada trazo con la primera zona que lo toca: si dos zonas se
+        #     solapan (líneas de un párrafo), una letra podría salvarse. Por eso se aplica en
+        #     pasadas, cada una con zonas que no se tocan entre sí.
+        vzones = [pymupdf.Rect(z) for u in units for z in u.get("vector_redact", [])]
+        for group in non_overlapping_groups(vzones):
+            for z in group:
+                page.add_redact_annot(z, fill=False)
+            page.apply_redactions(
+                images=pymupdf.PDF_REDACT_IMAGE_NONE,
+                graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
+                text=pymupdf.PDF_REDACT_TEXT_NONE,
             )
         # 2) insignias de unidades traducidas: retirar originales
         moving = [atoms[a] for u in units for a in u.get("atoms", []) if a in atoms and u["kind"] != "path"]

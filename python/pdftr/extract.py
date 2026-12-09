@@ -82,7 +82,9 @@ def collect_graphics(page):
     drawings = []
     containers = []
     try:
-        draws = page.get_drawings()
+        # get_cdrawings: mismos datos que get_drawings, en tuplas (mucho más rápido en
+        # páginas con miles de trazos, como el texto convertido en trazos)
+        draws = page.get_cdrawings()
     except Exception:
         draws = []
     for d in draws:
@@ -166,7 +168,8 @@ def serialize_drawing(d):
             items.append(["re", rnd(tuple(it[1]), 3)])
         elif op == "qu":
             q = it[1]
-            items.append(["qu", [rnd(tuple(p), 3) for p in (q.ul, q.ur, q.ll, q.lr)]])
+            pts = (q.ul, q.ur, q.ll, q.lr) if hasattr(q, "ul") else q
+            items.append(["qu", [rnd(tuple(p), 3) for p in pts]])
     return {
         "items": items,
         "fill": rnd(d.get("fill"), 4) if d.get("fill") is not None else None,
@@ -806,7 +809,7 @@ def extract(pdf_path, out_dir, fm=None):
     for name, (wo, ws) in metric_acc.items():
         ir["font_metrics"][name] = rnd(max(0.85, min(1.15, wo / ws)), 3)
     if total_chars == 0:
-        warning("El PDF no contiene texto extraíble (¿escaneado?). No hay nada que traducir.")
+        pass  # sin texto real: puede estar en trazos (lo decide el OCR, ver ocr.py)
     ir["stats"] = {
         "units": sum(len(p["units"]) for p in ir["pages"]),
         "translatable": sum(1 for p in ir["pages"] for u in p["units"] if u["translate"]),
