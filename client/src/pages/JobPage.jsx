@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Hammer, Square, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
-import { cancelJob, downloadPdf, getJob, getUnits, patchUnit, rerender as rerenderJob, useJobEvents, usePreview } from '../api/client.js';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Hammer, Square, MoveHorizontal, RectangleHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
+import { cancelJob, deleteShape, downloadPdf, getJob, getUnits, patchUnit, rerender as rerenderJob, saveShape, useJobEvents, usePreview } from '../api/client.js';
 import FontMapEditor from '../components/FontMapEditor.jsx';
 import GlossaryEditor from '../components/GlossaryEditor.jsx';
 import PageViewer from '../components/PageViewer.jsx';
@@ -11,6 +11,7 @@ import Stepper from '../components/Stepper.jsx';
 import { Alert, Button } from '../components/ui.jsx';
 import UnitPanel from '../components/UnitPanel.jsx';
 import ExchangePanel from '../components/ExchangePanel.jsx';
+import ShapePanel from '../components/ShapePanel.jsx';
 import { ACTIVE, fmtNum, STATUS_LABEL } from '../lib/format.js';
 
 const TABS = [
@@ -99,6 +100,8 @@ export default function JobPage() {
   const [mode, setMode] = useState('side');
   const [showBoxes, setShowBoxes] = useState(true);
   const [actionErr, setActionErr] = useState('');
+  const [drawing, setDrawing] = useState(false); // dibujando un rectángulo de fondo
+  const [selectedShape, setSelectedShape] = useState(null);
 
   const { data: job, error } = useQuery({ queryKey: ['job', id], queryFn: () => loadJob(id) });
   const live = useJobEvents(id, (j) => qc.setQueryData(['job', id], j));
@@ -246,6 +249,8 @@ export default function JobPage() {
   const pages = unitsData?.pages || [];
   const pageInfo = pages.find((p) => p.index === page) || pages[0];
   const pageUnits = useMemo(() => (unitsData?.units || []).filter((u) => u.page === pageInfo?.index), [unitsData, pageInfo]);
+  const pageShapes = useMemo(() => (unitsData?.shapes || []).filter((sh) => sh.page === pageInfo?.index), [unitsData, pageInfo]);
+  const shape = pageShapes.find((sh) => sh.id === selectedShape) || null;
   const originalFonts = useMemo(() => [...new Set((unitsData?.units || []).map((u) => u.style.font))].sort(), [unitsData]);
 
   const goPage = useCallback(
@@ -258,6 +263,8 @@ export default function JobPage() {
         return x;
       });
       setSelected(unit);
+      setSelectedShape(null);
+      setDrawing(false);
       if (unit) setTab('texts');
     },
     [pages.length, job?.pages, setParams],
@@ -309,6 +316,54 @@ export default function JobPage() {
     },
     [unitsData, moveUnit],
   );
+  // Rectángulos de fondo: se muestran al instante y se guardan en orden (la página se vuelve
+  // a maquetar sola)
+  const setShapesLocal = useCallback((fn) => qc.setQueriesData({ queryKey: ['units', id] }, (data) => (data ? { ...data, shapes: fn(data.shapes || []) } : data)), [qc, id]);
+  const updateShape = useCallback(
+    (sh) => {
+      setShapesLocal((list) => list.map((x) => (x.id === sh.id ? sh : x)));
+      saveChain.current = saveChain.current
+        .then(() => saveShape(id, sh))
+        .then(() => qc.invalidateQueries({ queryKey: ['job', id] }))
+        .catch((e) => setActionErr(e.message));
+    },
+    [setShapesLocal, qc, id],
+  );
+  const createShape = useCallback(
+    (rect, color) => {
+      setDrawing(false);
+      saveChain.current = saveChain.current
+        .then(() => saveShape(id, { page: pageInfo.index, rect, color }))
+        .then((saved) => {
+          setShapesLocal((list) => [...list.filter((x) => x.id !== saved.id), saved]);
+          setSelected(null);
+          setSelectedShape(saved.id);
+          setTab('texts');
+          qc.invalidateQueries({ queryKey: ['job', id] });
+        })
+        .catch((e) => setActionErr(e.message));
+    },
+    [setShapesLocal, qc, id, pageInfo],
+  );
+  const removeShape = useCallback(
+    (sid) => {
+      setShapesLocal((list) => list.filter((x) => x.id !== sid));
+      setSelectedShape(null);
+      saveChain.current = saveChain.current
+        .then(() => deleteShape(id, sid))
+        .then(() => qc.invalidateQueries({ queryKey: ['job', id] }))
+        .catch((e) => setActionErr(e.message));
+    },
+    [setShapesLocal, qc, id],
+  );
+  const selectShape = useCallback((sid) => {
+    setSelectedShape(sid);
+    if (sid) {
+      setSelected(null);
+      setTab('texts');
+    }
+  }, []);
+
   // al recargar las unidades guardadas, su desplazamiento pasa a ser la referencia
   useEffect(() => {
     offsets.current = {};
@@ -333,14 +388,22 @@ export default function JobPage() {
       if (/input|textarea|select/i.test(e.target.tagName)) return;
       if (e.key === 'ArrowRight') goPage(page + 1);
       if (e.key === 'ArrowLeft') goPage(page - 1);
-      if (e.key === 'Escape') setSelected(null);
+      if (e.key === 'Escape') {
+        setSelected(null);
+        setSelectedShape(null);
+        setDrawing(false);
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedShape && !locked) {
+        e.preventDefault();
+        removeShape(selectedShape);
+      }
       if (e.key === '+' || e.key === '=') zoomStep(1);
       if (e.key === '-') zoomStep(-1);
       if (e.key === '0') setZoom(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, goPage, zoomStep, setZoom]);
+  }, [page, goPage, zoomStep, setZoom, selectedShape, locked, removeShape]);
 
   const act = async (fn) => {
     setActionErr('');
@@ -456,10 +519,30 @@ export default function JobPage() {
                   <span className="hidden xl:inline">Ajustar</span>
                 </Button>
               </div>
+              <Button
+                variant="onDark"
+                size="sm"
+                icon={RectangleHorizontal}
+                aria-pressed={drawing}
+                disabled={!hasOut || locked || mode === 'slider'}
+                onClick={() => {
+                  setDrawing((v) => !v);
+                  setSelectedShape(null);
+                }}
+                className={drawing ? '!bg-white !text-ink' : ''}
+                title={mode === 'slider' ? 'Cambia a «Lado a lado» o «Traducido» para dibujar' : 'Dibuja un rectángulo de color detrás de los textos (Esc para salir)'}
+              >
+                Rectángulo
+              </Button>
               <Button variant="onDark" size="sm" icon={showBoxes ? EyeOff : Eye} onClick={() => setShowBoxes((v) => !v)}>
                 {showBoxes ? 'Ocultar cajas' : 'Mostrar cajas'}
               </Button>
             </div>
+            {drawing && (
+              <p className="border-b border-white/10 bg-white/5 px-5 py-2 text-sm text-white/90" role="status">
+                Arrastra sobre la página traducida para dibujar el rectángulo. Se propone el color del fondo que lo rodea. Esc para salir.
+              </p>
+            )}
             <div className="flex min-h-0 flex-1">
               <nav className="scroll-thin hidden w-28 shrink-0 space-y-4 overflow-y-auto border-r border-white/10 px-4 py-5 md:block" aria-label="Páginas">
                 {pages.map((p) => (
@@ -484,6 +567,7 @@ export default function JobPage() {
                   selected={selected}
                   onSelect={(uid) => {
                     setSelected(uid);
+                    setSelectedShape(null);
                     setTab('texts');
                   }}
                   mode={mode}
@@ -491,6 +575,7 @@ export default function JobPage() {
                   zoom={zoom}
                   onMove={locked ? undefined : moveUnit}
                   onResize={locked ? undefined : resizeUnit}
+                  shapeProps={locked ? undefined : { shapes: pageShapes, selected: selectedShape, onSelect: selectShape, onChange: updateShape, drawing, onCreate: createShape }}
                 />
               </div>
             </div>
@@ -513,19 +598,44 @@ export default function JobPage() {
               ))}
             </div>
             <div className="min-h-0 flex-1">
-              {activeTab === 'texts' && (
-                <UnitPanel
-                  jobId={id}
-                  units={pageUnits}
-                  allUnits={unitsData?.units}
-                  selected={selected}
-                  onSelect={setSelected}
-                  locked={locked}
-                  onChanged={refreshUnits}
-                  onNext={nextPending}
-                  onMove={moveUnit}
-                  onResetMove={resetMove}
-                />
+              {activeTab === 'texts' && shape && (
+                <ShapePanel shape={shape} page={pageInfo} locked={locked} onChange={updateShape} onDelete={() => removeShape(shape.id)} onClose={() => setSelectedShape(null)} />
+              )}
+              {activeTab === 'texts' && !shape && (
+                <div className="flex h-full flex-col">
+                  {pageShapes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-2.5 text-xs">
+                      <RectangleHorizontal className="size-4 text-ink-soft" aria-hidden />
+                      <span className="text-ink-soft">Rectángulos de fondo:</span>
+                      {pageShapes.map((sh, i) => (
+                        <button
+                          key={sh.id}
+                          type="button"
+                          onClick={() => selectShape(sh.id)}
+                          className="flex items-center gap-1.5 rounded-[3px] border border-rule px-2 py-1 hover:border-ink"
+                          aria-label={`Editar rectángulo ${i + 1}`}
+                        >
+                          <span className="inline-block size-3 rounded-[2px] border border-ink/20" style={{ background: sh.color }} aria-hidden />
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="min-h-0 flex-1">
+                    <UnitPanel
+                      jobId={id}
+                      units={pageUnits}
+                      allUnits={unitsData?.units}
+                      selected={selected}
+                      onSelect={setSelected}
+                      locked={locked}
+                      onChanged={refreshUnits}
+                      onNext={nextPending}
+                      onMove={moveUnit}
+                      onResetMove={resetMove}
+                    />
+                  </div>
+                </div>
               )}
               {activeTab === 'json' && <ExchangePanel jobId={id} locked={locked} onApplied={refreshUnits} onGo={goPage} />}
               {activeTab === 'report' && <QaReport jobId={id} version={version} onGo={goPage} stale={job.qaStale} busy={busy} onVerify={rerender} />}

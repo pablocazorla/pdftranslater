@@ -1,5 +1,6 @@
 """Etapa 3: recomposición del PDF con el texto traducido."""
 import json
+import re
 import time
 from pathlib import Path
 
@@ -34,6 +35,24 @@ def non_overlapping_groups(rects):
     return groups
 
 
+def page_shapes(tr_doc):
+    """Rectángulos de fondo elegidos a mano, por página: {página: [{rect, color}]}."""
+    out = {}
+    for sh in (tr_doc or {}).get("shapes") or []:
+        try:
+            r = pymupdf.Rect([float(v) for v in sh["rect"]])
+            color = (sh.get("color") or "#FFFFFF").upper()
+            if not re.fullmatch(r"#[0-9A-F]{6}", color):
+                continue
+            pno = int(sh["page"])
+        except Exception:
+            continue
+        r.normalize()
+        if r.width >= 0.5 and r.height >= 0.5:
+            out.setdefault(pno, []).append({"rect": r, "color": color})
+    return out
+
+
 def unit_text(unit, translations):
     """Texto a componer: la traducción si existe; si no, el original (aún sin traducir)."""
     t = (translations or {}).get(unit["id"])
@@ -65,6 +84,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
     tr_doc = load_json(job / "translations.json", {}) or {}
     translations = tr_doc.get("units", {})
     overrides = tr_doc.get("overrides", {})
+    shapes = page_shapes(tr_doc)
     fm = fm or FontMap()
     doc = open_pdf(job / "input.pdf")
     oc = ir.get("text_ocg") or 0
@@ -78,6 +98,18 @@ def render(job_dir, fm=None, out_name="out.pdf"):
         if page.rotation:
             page.remove_rotation()
         units = [u for u in pinfo["units"] if effective_translate(u, translations)]
+        # rectángulos de fondo: van detrás de todos los textos. Los textos que se dejan como
+        # están y quedarían tapados se recomponen encima con su texto original.
+        rects = [(pymupdf.Rect(sh["rect"]), sh["color"]) for sh in shapes.get(pno, [])]
+        covered = set()
+        chosen = {id(u) for u in units}
+        if rects:
+            for u in pinfo["units"]:
+                if id(u) in chosen or u["kind"] == "path" or (translations.get(u["id"]) or {}).get("deleted"):
+                    continue
+                if any(pymupdf.Rect(u["bbox"]).intersects(r) for r, _ in rects):
+                    covered.add(u["id"])
+                    units.append(u)
         atoms = {a["id"]: a for a in pinfo.get("atoms", [])}
         # 0) páginas imagen (escaneos): se borra el texto sobre los píxeles de la imagen
         rzones = [z for u in units for z in u.get("raster_erase", [])]
@@ -107,6 +139,9 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                 text=pymupdf.PDF_REDACT_TEXT_NONE,
             )
+        # 1c) rectángulos de fondo, sobre el dibujo y debajo de los textos
+        for r, color in rects:
+            page.draw_rect(r, color=None, fill=hex_to_rgb(color), width=0, overlay=True, oc=0)
         # 2) insignias de unidades traducidas: retirar originales
         moving = [atoms[a] for u in units for a in u.get("atoms", []) if a in atoms and u["kind"] != "path"]
         placed = set()
@@ -119,7 +154,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
         # 3) composición
         writers = {}
         for u in units:
-            text = unit_text(u, translations)
+            text = u["source_text"] if u["id"] in covered else unit_text(u, translations)
             if text is None:
                 continue
             ov = overrides.get(u["id"], {})

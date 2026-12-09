@@ -384,7 +384,70 @@ export async function getUnits(id, page = null) {
       });
     }
   }
-  return { pages: ir.pages.map((p) => ({ index: p.index, width: p.width, height: p.height })), units };
+  const shapes = (tr.shapes || []).filter((sh) => !page || sh.page === page);
+  return { pages: ir.pages.map((p) => ({ index: p.index, width: p.width, height: p.height })), units, shapes };
+}
+
+/** Limpia un rectángulo de fondo: página, rectángulo en puntos dentro de la hoja y color. */
+function cleanShape(sh, pageInfo) {
+  const n = (v) => Math.round(Number(v) * 2) / 2;
+  let [x0, y0, x1, y1] = (sh.rect || []).map(n);
+  if (![x0, y0, x1, y1].every(Number.isFinite)) throw new Error('Rectángulo no válido');
+  [x0, x1] = [Math.min(x0, x1), Math.max(x0, x1)];
+  [y0, y1] = [Math.min(y0, y1), Math.max(y0, y1)];
+  x0 = Math.max(0, x0);
+  y0 = Math.max(0, y0);
+  x1 = Math.min(pageInfo.width, x1);
+  y1 = Math.min(pageInfo.height, y1);
+  if (x1 - x0 < 1 || y1 - y0 < 1) throw new Error('El rectángulo es demasiado pequeño');
+  const color = /^#[0-9A-Fa-f]{6}$/.test(sh.color || '') ? sh.color.toUpperCase() : '#FFFFFF';
+  return { id: sh.id, page: pageInfo.index, rect: [x0, y0, x1, y1], color };
+}
+
+/**
+ * Crea o actualiza un rectángulo de fondo (se dibuja detrás de los textos para tapar lo que
+ * haya debajo). Sin id se crea uno nuevo. Devuelve el rectángulo guardado.
+ */
+export async function saveShape(id, shape) {
+  const job = await mustJob(id);
+  if (['queued', 'analyzing'].includes(job.status)) throw new Error('El PDF se está analizando; espera a que termine');
+  const ir = await readJson(id, 'ir.json');
+  const pageInfo = ir?.pages.find((p) => p.index === Number(shape.page));
+  if (!pageInfo) throw new Error('Página no encontrada');
+  let saved;
+  await withLock(`tr:${id}`, async () => {
+    const doc = (await readJson(id, 'translations.json')) || { units: {}, overrides: {} };
+    doc.shapes ||= [];
+    const sid = shape.id || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    saved = cleanShape({ ...shape, id: sid }, pageInfo);
+    const i = doc.shapes.findIndex((x) => x.id === sid);
+    if (i >= 0) doc.shapes[i] = saved;
+    else doc.shapes.push(saved);
+    await writeJson(id, 'translations.json', doc);
+  });
+  await afterShapeChange(id, job, saved.page);
+  return saved;
+}
+
+/** Elimina un rectángulo de fondo. */
+export async function deleteShape(id, sid) {
+  const job = await mustJob(id);
+  if (['queued', 'analyzing'].includes(job.status)) throw new Error('El PDF se está analizando; espera a que termine');
+  let pageNo = null;
+  await withLock(`tr:${id}`, async () => {
+    const doc = (await readJson(id, 'translations.json')) || { units: {}, overrides: {} };
+    const sh = (doc.shapes || []).find((x) => x.id === sid);
+    if (!sh) return;
+    pageNo = sh.page;
+    doc.shapes = doc.shapes.filter((x) => x.id !== sid);
+    await writeJson(id, 'translations.json', doc);
+  });
+  if (pageNo) await afterShapeChange(id, job, pageNo);
+}
+
+async function afterShapeChange(id, job, page) {
+  if (job.renderedAt) scheduleRender(id, [page]);
+  else await updateJob(id, (j) => void (j.dirty = true));
 }
 
 /** Guarda la edición de un texto (traducción, mantener en inglés, eliminar, estilo, posición). */

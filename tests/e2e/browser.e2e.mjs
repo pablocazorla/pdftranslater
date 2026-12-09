@@ -1,6 +1,6 @@
 // Prueba E2E en navegador: elegir PDF → copiar el mensaje para la IA → pegar la respuesta
 // → revisar → editar y mover un texto → elegir fuente (con vista previa), ancho y color,
-// eliminar un texto → descargar
+// eliminar un texto → dibujar, editar y eliminar un rectángulo de fondo → descargar
 // → recargar → cancelar y reintentar → borrar.
 // Todo ocurre en el navegador (motor PDF en WebAssembly). Requiere la aplicación servida
 // (npm run build && npm run preview, o npm run dev) y Chrome/Chromium (CHROME_PATH).
@@ -96,6 +96,23 @@ await settle();
 await page.getByRole('button', { name: 'Restaurar texto' }).waitFor();
 await snap('04b-estilo-y-eliminado');
 
+// 4c. rectángulo de fondo: dibujarlo sobre la página traducida, cambiar color y ancho
+await page.getByRole('button', { name: 'Rectángulo' }).click();
+await page.getByText(/Arrastra sobre la página traducida/).waitFor();
+const outImg = await page.locator('img[alt^="Página 4"]').last().boundingBox();
+await page.mouse.move(outImg.x + outImg.width * 0.1, outImg.y + outImg.height * 0.40);
+await page.mouse.down();
+await page.mouse.move(outImg.x + outImg.width * 0.35, outImg.y + outImg.height * 0.47, { steps: 8 });
+await page.mouse.up();
+await page.getByRole('heading', { name: 'Rectángulo de fondo' }).waitFor();
+await page.getByLabel('Color del rectángulo').fill('#00aa00');
+await page.getByLabel('Ancho (pt)').fill('120');
+await page.getByLabel('Ancho (pt)').press('Enter');
+await settle();
+await snap('04c-rectangulo');
+await page.getByRole('button', { name: 'Cerrar' }).click();
+await page.getByRole('button', { name: 'Editar rectángulo 1' }).waitFor();
+
 // 5. comparar, informe, glosario y fuentes
 await page.getByRole('button', { name: 'Comparar' }).click();
 await page.waitForTimeout(1200);
@@ -115,6 +132,13 @@ await page.reload();
 await page.getByRole('tab', { name: 'Textos' }).click();
 await page.getByText('279 de 279').waitFor({ timeout: 60000 });
 await page.getByRole('img', { name: /Página 4 traducida/ }).first().waitFor();
+// el rectángulo se guardó con su color y ancho; se elimina desde su panel
+await page.getByRole('button', { name: 'Editar rectángulo 1' }).click();
+if ((await page.getByLabel('Ancho (pt)').inputValue()) !== '120') throw new Error('El rectángulo no conservó su ancho: ' + (await page.getByLabel('Ancho (pt)').inputValue()));
+if ((await page.getByLabel('Color del rectángulo').inputValue()) !== '#00aa00') throw new Error('El rectángulo no conservó su color');
+await page.getByRole('button', { name: 'Eliminar rectángulo' }).click();
+await page.getByRole('button', { name: 'Editar rectángulo 1' }).waitFor({ state: 'detached' });
+await settle();
 
 // 8. cancelar un análisis en curso y reintentarlo
 await page.goto(base);

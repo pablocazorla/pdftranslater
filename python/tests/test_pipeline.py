@@ -162,3 +162,33 @@ def test_render_box_width_override(job):
     assert apply_width(dict(base, style={"align": "center"}), 50)["bbox"][:3:2] == [125, 175]
     assert apply_width(base, 50)["layout"]["max_grow"] == {"left": 0, "right": 0, "up": 1, "down": 2}
     (job / "translations.json").unlink()
+
+
+def test_render_background_shapes(job):
+    """Rectángulos de fondo: tapan el dibujo, quedan detrás de los textos (también de los que
+    se dejan como están, que se recomponen encima) y no cuentan como arte cambiado."""
+    ir = json.loads((job / "ir.json").read_text())
+    page = next(p for p in ir["pages"] if any(not u["translate"] and u["kind"] != "path" for u in p["units"]))
+    kept = next(u for u in page["units"] if not u["translate"] and u["kind"] != "path")
+    x0, y0, x1, y1 = kept["bbox"]
+    rect = [x0 - 15, y0 - 10, x1 + 15, y1 + 10]
+    tr = {"units": {}, "overrides": {}, "shapes": [
+        {"id": "s1", "page": page["index"], "rect": rect, "color": "#00FF00"},
+        {"id": "s2", "page": page["index"], "rect": [1, 1, 1.1, 1.1], "color": "#000000"},  # demasiado pequeño
+        {"id": "s3", "page": page["index"], "rect": [10, 10, 20, 20], "color": "verde"},  # color no válido
+    ]}
+    (job / "translations.json").write_text(json.dumps(tr), encoding="utf-8")
+    render(job)
+    out = pymupdf.open(job / "out.pdf")[page["index"] - 1]
+    # una esquina del rectángulo (sin texto) es del color elegido
+    px = out.get_pixmap(dpi=72, clip=pymupdf.Rect(rect[0] + 1, rect[1] + 1, rect[0] + 4, rect[1] + 4)).pixel(1, 1)
+    assert px[1] > px[0] + 60 and px[1] > px[2] + 60  # verde (con la gestión de color del PDF)
+    # el texto que se deja igual sigue visible encima del rectángulo
+    words = " ".join(w[4] for w in out.get_text("words", clip=pymupdf.Rect(rect)))
+    first = re.sub(r"<[^>]+>|⟦a\d+⟧", "", kept["source_text"]).split()[0]
+    assert first in words
+    blocks = out.get_text("dict", clip=pymupdf.Rect(rect))["blocks"]
+    assert any(s["text"].strip() for b in blocks for l in b.get("lines", []) for s in l["spans"])
+    q = run_qa(job, ocr=False)
+    assert q["summary"]["art_diff_ratio"] < 0.001  # el rectángulo es un cambio buscado
+    (job / "translations.json").unlink()

@@ -11,6 +11,7 @@ sobre los píxeles.
 numpy y OpenCV se cargan bajo demanda: en el navegador (Pyodide) no vienen con el motor;
 si faltan, se lanza ``NeedModule`` y el Web Worker los descarga y repite la orden.
 """
+import re
 import sys
 from collections import Counter
 
@@ -267,6 +268,11 @@ def segments(page, paragraphs, scale, dpi, is_garbage, seg_ok, clean_word, bulle
                 # texto: se exige más confianza
                 letters = sum(ch.isalpha() for w in ws for ch in w["text"])
                 if len(ws) == 1 and (ws[0]["conf"] < 85 or letters < 3):
+                    continue
+                # tramos cortos: al menos una palabra «de verdad» (3 letras seguidas) y buena
+                # confianza; si no, suelen ser trozos de una ilustración («SA I»)
+                if len(ws) <= 3 and (not any(re.search(r"[A-Za-z]{3}", w["text"]) for w in ws)
+                                     or sum(w["conf"] for w in ws) / len(ws) < 75):
                     continue
                 x0 = max(0, min(w["bbox"][0] for w in ws))
                 y0 = max(0, min(w["bbox"][1] for w in ws))

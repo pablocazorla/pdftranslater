@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePreview } from '../api/client.js';
 import { FIT } from '../lib/format.js';
+import ShapeLayer from './ShapeLayer.jsx';
 
 function boxColor(u) {
   if (u.deleted) return 'var(--color-proof)';
@@ -107,11 +108,12 @@ function WidthHandle({ unit, page, sheetRef, onResize }) {
   );
 }
 
-function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, useOut, onLoad, onMove, onResize }) {
+function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, useOut, onLoad, onMove, onResize, shapeProps }) {
   const [loaded, setLoaded] = useState(false);
   const [drag, setDrag] = useState(null); // arrastre en curso { id, dx, dy } en pt
   const dragRef = useRef(null);
   const sheetRef = useRef(null);
+  const imgRef = useRef(null);
   const suppressClick = useRef(false);
   const [failed, setFailed] = useState(false);
   const [hiLoaded, setHiLoaded] = useState(false);
@@ -125,6 +127,7 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
       <div ref={sheetRef} className="relative h-full w-full bg-[#56637a]">
         {!failed && src !== false && (
           <img
+            ref={imgRef}
             src={src || undefined}
             alt={alt}
             onLoad={() => {
@@ -146,6 +149,7 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
             draggable={false}
           />
         )}
+        {useOut && shapeProps && (showBoxes || shapeProps.drawing) && <ShapeLayer page={page} sheetRef={sheetRef} imgRef={imgRef} {...shapeProps} />}
         {(failed || src === false) && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80">Aún no hay vista para esta página.</div>}
         {showBoxes &&
           units.map((u) => {
@@ -285,7 +289,7 @@ function hiDpi(zoom, side) {
   return z <= 1.5 ? 150 : 200;
 }
 
-export default function PageViewer({ jobId, page, units, version, hasOut, selected, onSelect, mode, showBoxes, zoom = 1, onMove, onResize }) {
+export default function PageViewer({ jobId, page, units, version, hasOut, selected, onSelect, mode, showBoxes, zoom = 1, onMove, onResize, shapeProps }) {
   const [split, setSplit] = useState(50);
   const wrap = useRef(null);
   const dpi = 110;
@@ -344,7 +348,7 @@ export default function PageViewer({ jobId, page, units, version, hasOut, select
         </figure>
         <figure>
           <figcaption className="mb-3 text-sm text-white/70">Traducido</figcaption>
-          <Sheet src={out} hiSrc={outHi} alt={`Página ${page.index} traducida`} page={page} units={units} showBoxes={showBoxes} selected={selected} onSelect={onSelect} useOut onMove={onMove} onResize={onResize} />
+          <Sheet src={out} hiSrc={outHi} alt={`Página ${page.index} traducida`} page={page} units={units} showBoxes={showBoxes} selected={selected} onSelect={onSelect} useOut onMove={onMove} onResize={onResize} shapeProps={shapeProps} />
         </figure>
       </div>
     );
@@ -365,6 +369,7 @@ export default function PageViewer({ jobId, page, units, version, hasOut, select
         useOut={!variantOrig}
         onMove={variantOrig ? undefined : onMove}
         onResize={variantOrig ? undefined : onResize}
+        shapeProps={variantOrig ? undefined : shapeProps}
       />
     </div>
   );

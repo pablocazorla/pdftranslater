@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pymupdf
 
+from .render import page_shapes
 from .layout import strip_markup
 from .progress import progress, warning
 
@@ -130,7 +131,9 @@ def run_qa(job_dir, ocr=True):
     ir = json.loads((job / "ir.json").read_text(encoding="utf-8"))
     rep = json.loads((job / "render_report.json").read_text(encoding="utf-8")) if (job / "render_report.json").exists() else {"units": {}}
     trp = job / "translations.json"
-    tr = json.loads(trp.read_text(encoding="utf-8")).get("units", {}) if trp.exists() else {}
+    tr_doc = json.loads(trp.read_text(encoding="utf-8")) if trp.exists() else {}
+    tr = tr_doc.get("units", {})
+    shapes = page_shapes(tr_doc)
     src = pymupdf.open(job / "input.pdf")
     out = pymupdf.open(job / "out.pdf")
     result = {"pages": [], "issues": [], "summary": {}}
@@ -160,6 +163,8 @@ def run_qa(job_dir, ocr=True):
                 at = next((x for x in p.get("atoms", []) if x["id"] == aid), None)
                 if at:
                     rects.append(at.get("shape", {}).get("rect") or at["bbox"])
+        # rectángulos de fondo puestos a mano: son cambios buscados
+        rects += [list(sh["rect"]) for sh in shapes.get(pno, [])]
         nd, outside, pbox = art_diff(a, b, _mask_rects(a, rects, QA_DPI / 72))
         total_diff += nd
         total_px += outside

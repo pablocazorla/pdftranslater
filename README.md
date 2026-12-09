@@ -138,6 +138,15 @@ Si una página es una sola imagen (un escaneo o un PDF «aplanado»), el texto t
 - El color, el tamaño, la línea base y la negrita salen de los píxeles. Un texto traducido más largo solo crece hacia zonas de fondo liso, así no tapa las ilustraciones.
 - Las palabras que el OCR no leyó quedan en la imagen y el panel avisa. Revisa los títulos con letras decorativas y los textos pegados a íconos.
 
+### Rectángulos de fondo
+
+Para tapar algo que no quieres ver detrás de un texto (un adorno, restos de la imagen, una mancha), dibuja un rectángulo de color:
+
+- Pulsa **Rectángulo** en la barra del visor y arrastra sobre la página traducida. Se propone el color del fondo que lo rodea; se cambia en el panel (con selector de color o cuentagotas).
+- Se mueve arrastrándolo o con las flechas, se redimensiona con sus tiradores o escribiendo posición y tamaño, y se elimina desde su panel o con Supr.
+- Siempre queda detrás de los textos. Si tapa un texto que se deja como está (un número, un nombre), ese texto se vuelve a escribir encima con la fuente sustituta.
+- Se guardan con las traducciones del trabajo y la página se vuelve a maquetar sola.
+
 ## Limitaciones conocidas
 
 - El **texto dentro de imágenes pequeñas** (cartas o fotos insertadas en una página con texto real) no se traduce: solo se leen con OCR las páginas que son una imagen completa o que tienen las letras en trazos.
