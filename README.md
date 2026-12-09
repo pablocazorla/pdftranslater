@@ -136,6 +136,8 @@ Si una página es una sola imagen (un escaneo o un PDF «aplanado»), el texto t
 
 - Estas páginas necesitan numpy (unos 12 MB) y, si hay texto sobre fondos con dibujo, OpenCV (unos 12 MB). Se descargan solo cuando hacen falta, una vez por sesión.
 - El color, el tamaño, la línea base y la negrita salen de los píxeles. Un texto traducido más largo solo crece hacia zonas de fondo liso, así no tapa las ilustraciones.
+- El OCR lee cada página dos veces: la imagen normal y la invertida, para el texto claro sobre bandas y cajas oscuras. De cada zona se queda con la lectura más clara.
+- Los rótulos en mayúsculas sobre un fondo con dibujo (con contorno o sombra) se dejan como están; se pueden traducir igual desde el panel.
 - Las palabras que el OCR no leyó quedan en la imagen y el panel avisa. Revisa los títulos con letras decorativas y los textos pegados a íconos.
 
 ### Rectángulos de fondo

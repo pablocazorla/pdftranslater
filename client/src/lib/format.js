@@ -37,6 +37,7 @@ export const KEEP_REASON = {
   symbol: 'símbolo',
   url: 'dirección web',
   tiny: 'texto decorativo',
+  decor: 'rótulo del dibujo',
 };
 
 export const ISSUE_LABEL = {

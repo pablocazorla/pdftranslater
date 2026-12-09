@@ -56,25 +56,29 @@ function toParagraphs(blocks) {
 
 /**
  * Reconoce las páginas preparadas por el motor.
- * @param {{pages:number[], dpi:number}} prep  resultado de «ocr-prep»
- * @param {(page:number) => Promise<Uint8Array>} readPng  devuelve el PNG de cada página
+ * @param {{pages:number[], dpi:number, inverted?:number[]}} prep  resultado de «ocr-prep»
+ * @param {(page:number, inverted:boolean) => Promise<Uint8Array>} readPng  devuelve el PNG de cada página
  * @param {(done:number, total:number, page:number) => void} onProgress
  * @param {AbortSignal} signal
- * @returns {Promise<{dpi:number, pages:Object}>} entrada de «ocr-apply»
+ * @returns {Promise<{dpi:number, pages:Object, inverted:Object}>} entrada de «ocr-apply»
  */
 export async function recognizePages(prep, readPng, onProgress, signal) {
   const scheduler = await getScheduler();
-  const result = { dpi: prep.dpi, pages: {} };
+  const result = { dpi: prep.dpi, pages: {}, inverted: {} };
+  // páginas imagen: además de la imagen normal, una invertida (texto claro sobre bandas y
+  // cajas oscuras); el motor se queda con la mejor lectura de cada zona
+  const inverted = new Set(prep.inverted || []);
+  const jobs = prep.pages.flatMap((pno) => [[pno, false], ...(inverted.has(pno) ? [[pno, true]] : [])]);
   let done = 0;
-  onProgress?.(0, prep.pages.length, prep.pages[0]);
+  onProgress?.(0, jobs.length, prep.pages[0]);
   await Promise.all(
-    prep.pages.map(async (pno) => {
-      const png = await readPng(pno);
+    jobs.map(async ([pno, inv]) => {
+      const png = await readPng(pno, inv);
       if (signal?.aborted) return;
       const { data } = await scheduler.addJob('recognize', new Blob([png], { type: 'image/png' }), {}, { blocks: true, text: false });
-      result.pages[String(pno)] = toParagraphs(data.blocks);
+      (inv ? result.inverted : result.pages)[String(pno)] = toParagraphs(data.blocks);
       done += 1;
-      onProgress?.(done, prep.pages.length, pno);
+      onProgress?.(done, jobs.length, pno);
     }),
   );
   if (signal?.aborted) throw Object.assign(new Error('Cancelado'), { cancelled: true });

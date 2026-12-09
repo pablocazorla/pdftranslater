@@ -127,12 +127,12 @@ async function stageAnalyze(id, signal) {
     try {
       const results = await recognizePages(
         prep,
-        async (pno) => {
-          const png = await getFile(id, `ocr/p${pno}.png`);
+        async (pno, inverted) => {
+          const png = await getFile(id, `ocr/p${pno}${inverted ? 'i' : ''}.png`);
           if (!png) throw new Error(`Falta la imagen de la página ${pno} para el OCR`);
           return png;
         },
-        (done, total, pno) => reportProgress(id, 'analyzing', 0.3 + 0.6 * (done / total), `Reconociendo el texto de las páginas (OCR): ${done} de ${total}`),
+        (done, total, pno) => reportProgress(id, 'analyzing', 0.3 + 0.6 * (done / total), `Reconociendo el texto (OCR): ${done} de ${total} imágenes`),
         signal,
       );
       checkAbort(signal);

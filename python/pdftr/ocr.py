@@ -24,7 +24,7 @@ from .classify import classify_unit
 from .extract import compute_grow, hexcolor, luminance, rnd
 from .fonts import FontMap
 from .progress import progress
-from .raster import ocr_gray, page_image, room as raster_room, segments as raster_segments
+from .raster import merge_passes, ocr_gray, page_image, room as raster_room, segments as raster_segments
 
 OCR_DPI = 300
 MIN_PATHS = 150          # trazos pequeños rellenos para considerar que hay letras en trazos
@@ -70,6 +70,7 @@ def prepare(job_dir, pages=None):
     pages = pages or candidate_pages(doc, ir)
     (job / "ocr").mkdir(exist_ok=True)
     files = []
+    inverted = []  # páginas imagen: segunda pasada con la imagen invertida
     for i, pno in enumerate(pages, 1):
         progress("ocr", i, len(pages), f"Preparando la página {pno} para el OCR")
         page = doc[pno - 1]
@@ -77,12 +78,17 @@ def prepare(job_dir, pages=None):
             page.remove_rotation()
         if len(_small_fills(page.get_cdrawings())) < MIN_PATHS and page_image(page):
             pix = ocr_gray(page, OCR_DPI)  # página imagen: contraste normalizado por zonas
+            # texto claro sobre bandas y cajas oscuras: se lee en una segunda pasada
+            rel_i = f"ocr/p{pno}i.png"
+            ocr_gray(page, OCR_DPI, invert=True).save(job / rel_i)
+            files.append(rel_i)
+            inverted.append(pno)
         else:
             pix = page.get_pixmap(dpi=OCR_DPI, colorspace=pymupdf.csGRAY, alpha=False)
         rel = f"ocr/p{pno}.png"
         pix.save(job / rel)
         files.append(rel)
-    return {"pages": pages, "files": files, "dpi": OCR_DPI}
+    return {"pages": pages, "files": files, "dpi": OCR_DPI, "inverted": inverted}
 
 
 # ----------------------------------------------------------------- resultados del OCR
@@ -455,6 +461,7 @@ def apply(job_dir, results, fm=None):
         # letras en trazos o página imagen (escaneo): cambia de dónde salen color y borrado
         raster = len(pool) < MIN_PATHS and page_image(page) is not None
         if raster:
+            paragraphs = merge_passes(paragraphs, (results.get("inverted") or {}).get(key))
             segs = raster_segments(page, paragraphs, scale, dpi, _is_garbage, _seg_ok, _clean_word, BULLETS)
         else:
             segs = _segments(paragraphs, scale, pool)
@@ -533,6 +540,12 @@ def apply(job_dir, results, fm=None):
             if missed >= 3:
                 u["ocr"]["missed"] = missed
             classify_unit(u)
+            # rótulos en mayúsculas sobre un fondo con dibujo (títulos de cartas, carteles):
+            # suelen llevar contorno o sombra, que no se borra bien; se dejan como están
+            # salvo que se pida traducirlos
+            if raster and u["translate"] and u["style"]["uppercase"] and any(z.get("textured") for z in u.get("raster_erase", [])):
+                u["translate"] = False
+                u["reason_keep"] = "decor"
             new_units.append(u)
         # espacio libre alrededor de cada texto
         unit_rects = [pymupdf.Rect(u["bbox"]) for u in pinfo["units"] + new_units]
