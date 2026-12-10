@@ -264,6 +264,21 @@ def apply_width(unit, width):
     return dict(unit, bbox=[x0, y0, x1, y1], layout=lay)
 
 
+def apply_height(unit, height):
+    """Caja con el alto elegido a mano (pt), anclada arriba. Con alto fijo la caja ya no
+    crece en vertical: si el texto no cabe, se reduce la letra."""
+    if not height:
+        return unit
+    h = max(3.0, float(height))
+    x0, y0, x1, _ = unit["bbox"]
+    lay = dict(unit.get("layout") or {})
+    grow = dict(lay.get("max_grow") or {"down": 0, "up": 0, "left": 0, "right": 0})
+    grow["up"] = grow["down"] = 0
+    lay["max_grow"] = grow
+    lay["manual_height"] = True
+    return dict(unit, bbox=[x0, y0, x1, y0 + h], layout=lay)
+
+
 def fit(unit, text, fs, metric_k=1.0, atom_widths=None, cfg=CFG):
     """Aplica la cascada de ajuste. Devuelve (Layout, informe)."""
     st = unit["style"]
@@ -310,7 +325,9 @@ def fit(unit, text, fs, metric_k=1.0, atom_widths=None, cfg=CFG):
 
     # Rótulos y títulos de una línea: se prefiere reducir algo la letra antes que partirlos
     one_line_only = False
-    if not multi and len(strip_markup(text)) <= 60:
+    # con un alto elegido a mano que da para dos líneas o más, se parte antes que achicar
+    tall = unit.get("layout", {}).get("manual_height") and (y1 - y0) >= 2 * st["size"] * 1.15
+    if not multi and not tall and len(strip_markup(text)) <= 60:
         one_line_only = True
         for fsc in (1, 0.95, 0.9, cfg.MIN_FONT_SCALE):
             for trk in ((0, cfg.MAX_TRACKING) if not is_display else (0,)):

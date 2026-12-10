@@ -108,7 +108,7 @@ export default function FontPicker({ jobId, unit, text, override, map, value, on
   const color = override?.color || unit.style.color;
 
   // medir cómo cabe el texto con cada fuente (en el motor, de una en una)
-  const key = JSON.stringify([sample, override?.size, override?.width]);
+  const key = JSON.stringify([sample, override?.size, override?.width, override?.height]);
   useEffect(() => {
     if (!open || !map) return undefined;
     let alive = true;

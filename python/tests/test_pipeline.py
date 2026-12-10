@@ -215,3 +215,30 @@ def test_render_shape_shows_original(job):
     assert green < len(a) // 3 * 0.01  # el verde quedó tapado por el original
     assert sum(abs(x - y) for x, y in zip(a, b)) / len(a) < 25  # se parece a la página original
     (job / "translations.json").unlink()
+
+
+def test_render_box_height_override(job):
+    """Un alto elegido a mano: más bajo obliga a reducir la letra; más alto deja partir un
+    rótulo corto en varias líneas sin achicarlo. La caja queda anclada arriba."""
+    import json as _json
+
+    from pdftr.layout import apply_height
+
+    long = "Texto de prueba bastante largo para comprobar que el alto de la caja limita el texto del párrafo y obliga a reducir la letra."
+
+    def place(uid, text, ov):
+        tr = {"units": {uid: {"text": text, "status": "edited"}}, "overrides": {uid: ov} if ov else {}}
+        (job / "translations.json").write_text(_json.dumps(tr), encoding="utf-8")
+        return render(job)["units"][uid]
+
+    free = place("p4-u08", long, {"width": 200})
+    low = place("p4-u08", long, {"width": 200, "height": 20})
+    assert low["font_scale"] < free["font_scale"] or low["status"] in ("shrunk", "overflow")
+    ir = _json.loads((job / "ir.json").read_text())
+    u = next(x for x in ir["pages"][3]["units"] if x["id"] == "p4-u08")
+    assert low["out_bbox"][1] >= u["bbox"][1] - 3  # anclada arriba
+    base = {"bbox": [100, 50, 200, 60], "style": {"align": "left"}, "layout": {"max_grow": {"left": 5, "right": 5, "up": 1, "down": 2}}}
+    hb = apply_height(base, 40)
+    assert hb["bbox"] == [100, 50, 200, 90]
+    assert hb["layout"]["max_grow"] == {"left": 5, "right": 5, "up": 0, "down": 0}
+    (job / "translations.json").unlink()

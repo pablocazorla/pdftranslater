@@ -35,7 +35,7 @@ function mergeOverride(current, changes) {
 }
 
 /** Medición en vivo: cómo cabría el texto en su caja (se pide al motor con retardo). */
-function useLiveFit(jobId, unitId, text, size, width, role, enabled) {
+function useLiveFit(jobId, unitId, text, size, width, height, role, enabled) {
   const [fit, setFit] = useState(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -47,7 +47,7 @@ function useLiveFit(jobId, unitId, text, size, width, role, enabled) {
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const override = mergeOverride(null, { size: size ? Number(size) : null, width: width ? Number(width) : null, role });
+        const override = mergeOverride(null, { size: size ? Number(size) : null, width: width ? Number(width) : null, height: height ? Number(height) : null, role });
         const r = await fitUnit(jobId, unitId, { text: stored(text), override: override || undefined });
         if (alive) setFit(r);
       } catch {
@@ -60,7 +60,7 @@ function useLiveFit(jobId, unitId, text, size, width, role, enabled) {
       alive = false;
       clearTimeout(t);
     };
-  }, [jobId, unitId, text, size, width, role, enabled]);
+  }, [jobId, unitId, text, size, width, height, role, enabled]);
   return { fit, loading };
 }
 
@@ -139,6 +139,7 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
   const [text, setText] = useState(visible(unit.text));
   const [size, setSize] = useState(unit.override?.size || '');
   const [width, setWidth] = useState(unit.override?.width || '');
+  const [height, setHeight] = useState(unit.override?.height || '');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const ref = useRef(null);
@@ -146,16 +147,21 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
     setText(visible(unit.text));
     setSize(unit.override?.size || '');
     setWidth(unit.override?.width || '');
+    setHeight(unit.override?.height || '');
     setErr('');
-  }, [unit.id, unit.text, unit.override?.size, unit.override?.width]);
+  }, [unit.id, unit.text, unit.override?.size, unit.override?.width, unit.override?.height]);
   useEffect(() => {
     ref.current?.focus();
   }, [unit.id]);
 
   const dirty =
-    stored(text) !== (unit.text || '') || String(size || '') !== String(unit.override?.size || '') || String(width || '') !== String(unit.override?.width || '');
-  const { fit, loading } = useLiveFit(jobId, unit.id, text, size, width, unit.override?.role, unit.translate && !unit.deleted && unit.kind !== 'path');
+    stored(text) !== (unit.text || '') ||
+    String(size || '') !== String(unit.override?.size || '') ||
+    String(width || '') !== String(unit.override?.width || '') ||
+    String(height || '') !== String(unit.override?.height || '');
+  const { fit, loading } = useLiveFit(jobId, unit.id, text, size, width, height, unit.override?.role, unit.translate && !unit.deleted && unit.kind !== 'path');
   const boxWidth = Math.round((unit.bbox[2] - unit.bbox[0]) * 2) / 2;
+  const boxHeight = Math.round((unit.bbox[3] - unit.bbox[1]) * 2) / 2;
   const srcMarkers = markersOf(unit.source);
   const missing = srcMarkers.filter((m) => !text.includes(m));
   const tNums = numbersOf(stored(text));
@@ -180,10 +186,10 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
       if (andNext) onNext(unit.id);
       return;
     }
-    // se conserva el resto de ajustes (posición, color, fuente) al cambiar tamaño o ancho
+    // se conserva el resto de ajustes (posición, color, fuente) al cambiar tamaño, ancho o alto
     const ok = await patch({
       ...(stored(text) !== (unit.text || '') ? { text: stored(text) } : {}),
-      override: mergeOverride(unit.override, { size: size ? Number(size) : null, width: width ? Number(width) : null }),
+      override: mergeOverride(unit.override, { size: size ? Number(size) : null, width: width ? Number(width) : null, height: height ? Number(height) : null }),
     });
     if (ok && andNext) onNext(unit.id);
   };
@@ -319,6 +325,22 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
                 />
               </label>
             )}
+            {unit.kind !== 'path' && (
+              <label className="text-xs text-ink-soft">
+                Alto (pt)
+                <input
+                  type="number"
+                  min="3"
+                  max="2000"
+                  step="1"
+                  value={height}
+                  placeholder={String(boxHeight)}
+                  title={`Vacío: el alto de la caja original (${boxHeight} pt), que puede crecer hacia el espacio libre. Con un alto fijo, si el texto no cabe se reduce la letra. También puedes arrastrar el borde inferior de la caja en la página traducida.`}
+                  onChange={(e) => setHeight(e.target.value)}
+                  className={`${inputCls} mt-1 block h-9 w-24 py-0`}
+                />
+              </label>
+            )}
             <Button size="sm" onClick={() => save(false)} busy={saving} disabled={!dirty || locked}>
               Guardar
             </Button>
@@ -366,7 +388,7 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
             unit={unit}
             locked={locked}
             onPatch={patch}
-            preview={{ text: stored(text), override: { size: size ? Number(size) : null, width: width ? Number(width) : null } }}
+            preview={{ text: stored(text), override: { size: size ? Number(size) : null, width: width ? Number(width) : null, height: height ? Number(height) : null } }}
           />
           <p className="text-xs text-ink-soft">También puedes arrastrar la caja seleccionada sobre la página traducida, o moverla con las flechas del teclado. Ctrl+Enter guarda y pasa al siguiente pendiente. Al guardar, la página se vuelve a maquetar sola con el tamaño adecuado.</p>
           <div className="flex flex-wrap gap-2 border-t border-rule pt-3">

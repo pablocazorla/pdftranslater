@@ -88,6 +88,15 @@ await page.mouse.up();
 await settle();
 const w = Number(await page.getByLabel('Ancho (pt)').inputValue());
 if (!(w > 100 && w < 450)) throw new Error(`Ancho inesperado tras arrastrar: ${w}`);
+// alto: se arrastra el tirador inferior hacia abajo
+const vh = await page.getByRole('slider', { name: 'Alto de la caja' }).boundingBox();
+await page.mouse.move(vh.x + vh.width / 2, vh.y + vh.height / 2);
+await page.mouse.down();
+await page.mouse.move(vh.x + vh.width / 2, vh.y + 60, { steps: 8 });
+await page.mouse.up();
+await settle();
+const hgt = Number(await page.getByLabel('Alto (pt)').inputValue());
+if (!(hgt > 20 && hgt < 400)) throw new Error(`Alto inesperado tras arrastrar: ${hgt}`);
 await page.getByLabel('Color del texto').fill('#d0021b');
 await settle();
 await page.locator('[data-unit="p4-u05"] > button').click();

@@ -9,7 +9,7 @@ import pymupdf
 from .atoms import OriginalFonts, badge_line_baseline, badge_width, draw_badge, draw_glyph, draw_path_text, hex_to_rgb, remove_badges
 from .extract import open_pdf
 from .fonts import FontMap
-from .layout import FontSet, apply_width, fit, strip_markup
+from .layout import FontSet, apply_height, apply_width, fit, strip_markup
 from .raster import erase as erase_raster
 from .progress import progress, warning
 from .rawtext import RawGlyphWriter
@@ -186,7 +186,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 st["size"] = float(ov["size"])
             if ov.get("align"):
                 st["align"] = ov["align"]
-            uu = apply_width(dict(u, style=st), ov.get("width"))
+            uu = apply_height(apply_width(dict(u, style=st), ov.get("width")), ov.get("height"))
             font_name = ov.get("font") or st["font"]
             fs = FontSet(fm, font_name, st.get("weight", "bold" if st["bold"] else "regular"), st["italic"], role=ov.get("role"))
             aw = {}

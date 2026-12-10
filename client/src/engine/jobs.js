@@ -490,6 +490,9 @@ export async function patchUnit(id, uid, b = {}) {
       // ancho de la caja elegido a mano, en puntos
       const w = Number(o.width);
       if (Number.isFinite(w) && w >= 5 && w <= 2000) clean.width = Math.round(w * 2) / 2;
+      // alto de la caja elegido a mano, en puntos (anclada arriba)
+      const h = Number(o.height);
+      if (Number.isFinite(h) && h >= 3 && h <= 2000) clean.height = Math.round(h * 2) / 2;
       // familia elegida a mano: un rol del mapa de fuentes (body, display, serif…)
       if (typeof o.role === 'string' && /^[\w-]{1,40}$/.test(o.role)) clean.role = o.role;
       // desplazamiento manual de la caja, en puntos (limitado a ±2000 pt)

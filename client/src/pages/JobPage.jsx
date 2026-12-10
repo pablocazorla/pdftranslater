@@ -293,12 +293,13 @@ export default function JobPage() {
     },
     [unitsData, qc, id],
   );
-  // Cambiar el ancho de la caja (arrastrando su borde): mismo guardado inmediato que al mover
+  // Cambiar el ancho o el alto de la caja (arrastrando sus tiradores): mismo guardado
+  // inmediato que al mover. «size» es { width } o { height }.
   const resizeUnit = useCallback(
-    (uid, width) => {
+    (uid, size) => {
       const unit = (unitsData?.units || []).find((u) => u.id === uid);
       if (!unit) return;
-      const override = { ...(unit.override || {}), ...(offsets.current[uid] || {}), width };
+      const override = { ...(unit.override || {}), ...(offsets.current[uid] || {}), ...size };
       qc.setQueriesData({ queryKey: ['units', id] }, (data) =>
         data ? { ...data, units: data.units.map((u) => (u.id === uid ? { ...u, override } : u)) } : data,
       );

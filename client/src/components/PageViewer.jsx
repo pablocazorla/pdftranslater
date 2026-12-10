@@ -23,60 +23,82 @@ function boxWithWidth(bbox, width, align) {
 }
 
 /**
- * Tirador para cambiar el ancho de la caja seleccionada: se arrastra el borde que se mueve
- * (el derecho, o el izquierdo si el texto va alineado a la derecha).
+ * Tiradores para cambiar el tamaño de la caja seleccionada: el del costado cambia el ancho
+ * (el borde derecho, o el izquierdo si el texto va alineado a la derecha) y el de abajo,
+ * el alto (la caja queda anclada arriba).
  */
-function WidthHandle({ unit, page, sheetRef, onResize }) {
-  const [w, setW] = useState(null); // ancho durante el arrastre
+function BoxHandles({ unit, page, sheetRef, onResize }) {
+  const [live, setLive] = useState(null); // { width } o { height } durante el arrastre
   const drag = useRef(null);
   const align = unit.override?.align || unit.style.align;
   const w0 = unit.override?.width || unit.bbox[2] - unit.bbox[0];
-  const width = w ?? w0;
-  const [x0, y0, x1, y1] = boxWithWidth(unit.bbox, width, align);
+  const h0 = unit.override?.height || unit.bbox[3] - unit.bbox[1];
+  const width = live?.width ?? w0;
+  const height = live?.height ?? h0;
+  const [x0, y0, x1] = boxWithWidth(unit.bbox, width, align);
   const dx = unit.override?.dx || 0;
   const dy = unit.override?.dy || 0;
   const leftEdge = align === 'right';
   const pct = (v, total) => `${(v / total) * 100}%`;
-  const clamp = (v) => Math.round(Math.max(10, Math.min(page.width, v)) * 2) / 2;
-  const start = (e) => {
+  const clampW = (v) => Math.round(Math.max(10, Math.min(page.width, v)) * 2) / 2;
+  const clampH = (v) => Math.round(Math.max(4, Math.min(page.height - y0, v)) * 2) / 2;
+  const start = (e, kind) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     const rect = sheetRef.current.getBoundingClientRect();
-    drag.current = { x: e.clientX, scale: rect.width / page.width };
+    drag.current = { kind, x: e.clientX, y: e.clientY, scale: rect.width / page.width };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e) => {
     const d = drag.current;
     if (!d) return;
-    const delta = (e.clientX - d.x) / d.scale;
-    setW(clamp(align === 'center' ? w0 + 2 * delta : leftEdge ? w0 - delta : w0 + delta));
+    if (d.kind === 'width') {
+      const delta = (e.clientX - d.x) / d.scale;
+      setLive({ width: clampW(align === 'center' ? w0 + 2 * delta : leftEdge ? w0 - delta : w0 + delta) });
+    } else {
+      setLive({ height: clampH(h0 + (e.clientY - d.y) / d.scale) });
+    }
   };
   const end = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && w !== null && Math.abs(w - w0) >= 0.5) onResize(unit.id, w);
-    setW(null);
+    if (d && live) {
+      if (d.kind === 'width' && live.width !== undefined && Math.abs(live.width - w0) >= 0.5) onResize(unit.id, { width: live.width });
+      if (d.kind === 'height' && live.height !== undefined && Math.abs(live.height - h0) >= 0.5) onResize(unit.id, { height: live.height });
+    }
+    setLive(null);
   };
-  const keyStep = (e) => {
+  const keyWidth = (e) => {
     const step = e.shiftKey ? 10 : 1;
     const sign = { ArrowRight: leftEdge ? -1 : 1, ArrowLeft: leftEdge ? 1 : -1 }[e.key];
     if (!sign) return;
     e.preventDefault();
     e.stopPropagation();
-    onResize(unit.id, clamp(w0 + sign * step));
+    onResize(unit.id, { width: clampW(w0 + sign * step) });
+  };
+  const keyHeight = (e) => {
+    const step = e.shiftKey ? 10 : 1;
+    const sign = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!sign) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onResize(unit.id, { height: clampH(h0 + sign * step) });
   };
   const top = y0 + dy;
-  const h = Math.max(y1 - y0, 6);
+  const h = Math.max(height, 4);
+  const handle = 'absolute flex touch-none items-center justify-center rounded-[2px] bg-proof shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
   return (
     <>
-      {w !== null && (
+      {live && (
         <span
           className="pointer-events-none absolute border border-dashed border-proof bg-proof/5"
           style={{ left: pct(x0 + dx, page.width), top: pct(top, page.height), width: pct(x1 - x0, page.width), height: pct(h, page.height), zIndex: 3 }}
           aria-hidden
         >
-          <span className="absolute -top-6 left-0 rounded-[2px] bg-proof px-1.5 py-0.5 text-[11px] whitespace-nowrap text-white tabular-nums">ancho {width} pt</span>
+          <span className="absolute -top-6 left-0 rounded-[2px] bg-proof px-1.5 py-0.5 text-[11px] whitespace-nowrap text-white tabular-nums">
+            {live.width !== undefined ? `ancho ${width} pt` : `alto ${height} pt`}
+          </span>
         </span>
       )}
       <span
@@ -88,12 +110,12 @@ function WidthHandle({ unit, page, sheetRef, onResize }) {
         aria-valuemin={10}
         aria-valuemax={Math.round(page.width)}
         title="Arrastra para cambiar el ancho de la caja (flechas: 1 pt; Mayús: 10 pt)"
-        onPointerDown={start}
+        onPointerDown={(e) => start(e, 'width')}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        onKeyDown={keyStep}
-        className="absolute flex cursor-ew-resize touch-none items-center justify-center rounded-[2px] bg-proof shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        onKeyDown={keyWidth}
+        className={`${handle} cursor-ew-resize`}
         style={{
           left: `calc(${pct((leftEdge ? x0 : x1) + dx, page.width)} - 4px)`,
           top: `calc(${pct(top + h / 2, page.height)} - 9px)`,
@@ -103,6 +125,32 @@ function WidthHandle({ unit, page, sheetRef, onResize }) {
         }}
       >
         <span className="h-2.5 w-px bg-white/80" aria-hidden />
+      </span>
+      <span
+        role="slider"
+        tabIndex={0}
+        data-nopan
+        aria-label="Alto de la caja"
+        aria-orientation="vertical"
+        aria-valuenow={height}
+        aria-valuemin={4}
+        aria-valuemax={Math.round(page.height)}
+        title="Arrastra para cambiar el alto de la caja (flechas: 1 pt; Mayús: 10 pt)"
+        onPointerDown={(e) => start(e, 'height')}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onKeyDown={keyHeight}
+        className={`${handle} cursor-ns-resize`}
+        style={{
+          left: `calc(${pct((x0 + x1) / 2 + dx, page.width)} - 9px)`,
+          top: `calc(${pct(top + h, page.height)} - 4px)`,
+          width: 18,
+          height: 8,
+          zIndex: 4,
+        }}
+      >
+        <span className="h-px w-2.5 bg-white/80" aria-hidden />
       </span>
     </>
   );
@@ -274,7 +322,7 @@ function Sheet({ src, hiSrc, alt, page, units, showBoxes, selected, onSelect, us
           onResize &&
           (() => {
             const u = units.find((x) => x.id === selected && x.translate && !x.deleted && x.kind !== 'path');
-            return u && !drag ? <WidthHandle key={u.id} unit={u} page={page} sheetRef={sheetRef} onResize={onResize} /> : null;
+            return u && !drag ? <BoxHandles key={u.id} unit={u} page={page} sheetRef={sheetRef} onResize={onResize} /> : null;
           })()}
       </div>
     </div>
