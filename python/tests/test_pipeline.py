@@ -192,3 +192,26 @@ def test_render_background_shapes(job):
     q = run_qa(job, ocr=False)
     assert q["summary"]["art_diff_ratio"] < 0.001  # el rectángulo es un cambio buscado
     (job / "translations.json").unlink()
+
+
+def test_render_shape_shows_original(job):
+    """Un rectángulo con relleno «original» deja ver la página original, aunque haya debajo
+    un rectángulo de color, y los textos siguen encima."""
+    ir = json.loads((job / "ir.json").read_text())
+    page = ir["pages"][3]
+    w, h = page["width"], page["height"]
+    rect = [w * 0.05, h * 0.05, w * 0.95, h * 0.95]
+    tr = {"units": {}, "overrides": {}, "shapes": [
+        {"id": "s1", "page": page["index"], "rect": rect, "color": "#00FF00"},
+        {"id": "s2", "page": page["index"], "rect": rect, "fill": "original", "color": "#FFFFFF"},
+    ]}
+    (job / "translations.json").write_text(json.dumps(tr), encoding="utf-8")
+    render(job)
+    out = pymupdf.open(job / "out.pdf")[page["index"] - 1]
+    orig = pymupdf.open(job / "input.pdf")[page["index"] - 1]
+    a = out.get_pixmap(dpi=36, clip=pymupdf.Rect(rect)).samples
+    b = orig.get_pixmap(dpi=36, clip=pymupdf.Rect(rect)).samples
+    green = sum(1 for i in range(0, len(a), 3) if a[i + 1] > a[i] + 80 and a[i + 1] > a[i + 2] + 80)
+    assert green < len(a) // 3 * 0.01  # el verde quedó tapado por el original
+    assert sum(abs(x - y) for x, y in zip(a, b)) / len(a) < 25  # se parece a la página original
+    (job / "translations.json").unlink()

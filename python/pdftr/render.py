@@ -36,7 +36,8 @@ def non_overlapping_groups(rects):
 
 
 def page_shapes(tr_doc):
-    """Rectángulos de fondo elegidos a mano, por página: {página: [{rect, color}]}."""
+    """Rectángulos de fondo elegidos a mano, por página: {página: [{rect, color, fill}]}.
+    ``fill`` es "color" (se pinta con ``color``) u "original" (se ve la página original)."""
     out = {}
     for sh in (tr_doc or {}).get("shapes") or []:
         try:
@@ -49,7 +50,8 @@ def page_shapes(tr_doc):
             continue
         r.normalize()
         if r.width >= 0.5 and r.height >= 0.5:
-            out.setdefault(pno, []).append({"rect": r, "color": color})
+            fill = "original" if sh.get("fill") == "original" else "color"
+            out.setdefault(pno, []).append({"rect": r, "color": color, "fill": fill})
     return out
 
 
@@ -87,6 +89,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
     shapes = page_shapes(tr_doc)
     fm = fm or FontMap()
     doc = open_pdf(job / "input.pdf")
+    src = None  # copia intacta del original (para los rectángulos que lo recuperan)
     oc = ir.get("text_ocg") or 0
     ofonts = OriginalFonts(doc)
     metrics = ir.get("font_metrics", {})
@@ -98,16 +101,18 @@ def render(job_dir, fm=None, out_name="out.pdf"):
         if page.rotation:
             page.remove_rotation()
         units = [u for u in pinfo["units"] if effective_translate(u, translations)]
-        # rectángulos de fondo: van detrás de todos los textos. Los textos que se dejan como
-        # están y quedarían tapados se recomponen encima con su texto original.
-        rects = [(pymupdf.Rect(sh["rect"]), sh["color"]) for sh in shapes.get(pno, [])]
+        # rectángulos de fondo: van detrás de todos los textos. Los de color tapan lo que hay
+        # debajo; los de «original» muestran ahí la página original (recuperan el dibujo que
+        # el OCR tomó por texto). Los textos que se dejan como están y quedarían tapados por
+        # un rectángulo de color se recomponen encima con su texto original.
+        rects = [(pymupdf.Rect(sh["rect"]), sh["color"], sh["fill"]) for sh in shapes.get(pno, [])]
         covered = set()
         chosen = {id(u) for u in units}
         if rects:
             for u in pinfo["units"]:
                 if id(u) in chosen or u["kind"] == "path" or (translations.get(u["id"]) or {}).get("deleted"):
                     continue
-                if any(pymupdf.Rect(u["bbox"]).intersects(r) for r, _ in rects):
+                if any(pymupdf.Rect(u["bbox"]).intersects(r) for r, _, fill in rects if fill == "color"):
                     covered.add(u["id"])
                     units.append(u)
         atoms = {a["id"]: a for a in pinfo.get("atoms", [])}
@@ -140,8 +145,17 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 text=pymupdf.PDF_REDACT_TEXT_NONE,
             )
         # 1c) rectángulos de fondo, sobre el dibujo y debajo de los textos
-        for r, color in rects:
-            page.draw_rect(r, color=None, fill=hex_to_rgb(color), width=0, overlay=True, oc=0)
+        for r, color, fill in rects:
+            if fill == "original":
+                if src is None:
+                    src = open_pdf(job / "input.pdf")
+                if src[pno - 1].rotation:
+                    src[pno - 1].remove_rotation()
+                clip = r & src[pno - 1].rect
+                if not clip.is_empty:
+                    page.show_pdf_page(clip, src, pno - 1, clip=clip, overlay=True, keep_proportion=False)
+            else:
+                page.draw_rect(r, color=None, fill=hex_to_rgb(color), width=0, overlay=True, oc=0)
         # 2) insignias de unidades traducidas: retirar originales
         moving = [atoms[a] for u in units for a in u.get("atoms", []) if a in atoms and u["kind"] != "path"]
         placed = set()

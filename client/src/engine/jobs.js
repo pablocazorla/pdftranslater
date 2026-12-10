@@ -388,7 +388,7 @@ export async function getUnits(id, page = null) {
   return { pages: ir.pages.map((p) => ({ index: p.index, width: p.width, height: p.height })), units, shapes };
 }
 
-/** Limpia un rectángulo de fondo: página, rectángulo en puntos dentro de la hoja y color. */
+/** Limpia un rectángulo de fondo: página, rectángulo en puntos dentro de la hoja, color y relleno. */
 function cleanShape(sh, pageInfo) {
   const n = (v) => Math.round(Number(v) * 2) / 2;
   let [x0, y0, x1, y1] = (sh.rect || []).map(n);
@@ -401,7 +401,9 @@ function cleanShape(sh, pageInfo) {
   y1 = Math.min(pageInfo.height, y1);
   if (x1 - x0 < 1 || y1 - y0 < 1) throw new Error('El rectángulo es demasiado pequeño');
   const color = /^#[0-9A-Fa-f]{6}$/.test(sh.color || '') ? sh.color.toUpperCase() : '#FFFFFF';
-  return { id: sh.id, page: pageInfo.index, rect: [x0, y0, x1, y1], color };
+  // «color»: tapa con un color; «original»: deja ver la página original (recupera dibujo)
+  const fill = sh.fill === 'original' ? 'original' : 'color';
+  return { id: sh.id, page: pageInfo.index, rect: [x0, y0, x1, y1], color, fill };
 }
 
 /**

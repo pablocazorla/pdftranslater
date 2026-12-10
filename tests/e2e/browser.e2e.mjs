@@ -136,6 +136,10 @@ await page.getByRole('img', { name: /Página 4 traducida/ }).first().waitFor();
 await page.getByRole('button', { name: 'Editar rectángulo 1' }).click();
 if ((await page.getByLabel('Ancho (pt)').inputValue()) !== '120') throw new Error('El rectángulo no conservó su ancho: ' + (await page.getByLabel('Ancho (pt)').inputValue()));
 if ((await page.getByLabel('Color del rectángulo').inputValue()) !== '#00aa00') throw new Error('El rectángulo no conservó su color');
+// relleno «imagen original»: se guarda y se oculta el color
+await page.getByRole('radio', { name: 'Imagen original' }).click();
+await page.getByLabel('Color del rectángulo').waitFor({ state: 'detached' });
+await settle();
 await page.getByRole('button', { name: 'Eliminar rectángulo' }).click();
 await page.getByRole('button', { name: 'Editar rectángulo 1' }).waitFor({ state: 'detached' });
 await settle();

@@ -4,7 +4,7 @@ import { Button, inputCls } from './ui.jsx';
 
 const fmt = (n) => String(Math.round(n * 2) / 2);
 
-/** Edición de un rectángulo de fondo: color, posición y tamaño, eliminar. */
+/** Edición de un rectángulo de fondo: relleno (color o imagen original), posición y tamaño, eliminar. */
 export default function ShapePanel({ shape, page, locked, onChange, onDelete, onClose }) {
   const [color, setColor] = useState(shape.color.toLowerCase());
   const [vals, setVals] = useState(null); // x, y, ancho, alto mientras se escriben
@@ -56,6 +56,7 @@ export default function ShapePanel({ shape, page, locked, onChange, onDelete, on
       />
     </label>
   );
+  const original = shape.fill === 'original';
   const eyedropper = typeof window !== 'undefined' && 'EyeDropper' in window;
   const pick = async () => {
     try {
@@ -72,7 +73,7 @@ export default function ShapePanel({ shape, page, locked, onChange, onDelete, on
         <RectangleHorizontal className="mt-0.5 size-5 text-ink-soft" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="font-cond text-xl font-semibold">Rectángulo de fondo</h2>
-          <p className="mt-1 text-sm text-ink-soft">Tapa lo que hay debajo. Siempre queda detrás de los textos.</p>
+          <p className="mt-1 text-sm text-ink-soft">{original ? 'Deja ver la página original en esa zona (recupera el dibujo).' : 'Tapa lo que hay debajo.'} Siempre queda detrás de los textos.</p>
         </div>
         <button type="button" onClick={onClose} className="rounded p-1 text-ink-soft hover:text-ink" aria-label="Cerrar">
           <X className="size-4" />
@@ -80,25 +81,52 @@ export default function ShapePanel({ shape, page, locked, onChange, onDelete, on
       </div>
 
       <div>
-        <p className="text-sm font-medium">Color</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input
-            type="color"
-            value={color}
-            disabled={locked}
-            onChange={(e) => setColor(e.target.value.toLowerCase())}
-            className="h-9 w-12 cursor-pointer rounded-[2px] border border-rule bg-paper p-0.5 disabled:opacity-50"
-            aria-label="Color del rectángulo"
-          />
-          <span className="font-mono text-sm tabular-nums text-ink-soft">{color.toUpperCase()}</span>
-          {eyedropper && (
-            <Button variant="line" size="sm" icon={Pipette} disabled={locked} onClick={pick} title="Tomar un color de la pantalla">
-              Cuentagotas
-            </Button>
-          )}
+        <p className="text-sm font-medium" id="shape-fill">
+          Relleno
+        </p>
+        <div role="radiogroup" aria-labelledby="shape-fill" className="mt-2 inline-flex overflow-hidden rounded-[3px] border border-rule">
+          {[
+            ['color', 'Color'],
+            ['original', 'Imagen original'],
+          ].map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={(shape.fill || 'color') === v}
+              disabled={locked}
+              onClick={() => (shape.fill || 'color') !== v && onChange({ ...latest.current, fill: v })}
+              className={`px-3 py-1.5 text-sm disabled:opacity-50 ${(shape.fill || 'color') === v ? 'bg-ink text-paper' : 'hover:bg-ink/5'}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <p className="mt-2 text-xs text-ink-soft">Al dibujarlo se propone el color del fondo que lo rodea.</p>
+        {original && <p className="mt-2 text-xs text-ink-soft">Útil cuando el OCR tomó parte de un dibujo por texto: dibuja el rectángulo sobre esa zona y elimina el texto que sobre.</p>}
       </div>
+
+      {!original && (
+        <div>
+          <p className="text-sm font-medium">Color</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              type="color"
+              value={color}
+              disabled={locked}
+              onChange={(e) => setColor(e.target.value.toLowerCase())}
+              className="h-9 w-12 cursor-pointer rounded-[2px] border border-rule bg-paper p-0.5 disabled:opacity-50"
+              aria-label="Color del rectángulo"
+            />
+            <span className="font-mono text-sm tabular-nums text-ink-soft">{color.toUpperCase()}</span>
+            {eyedropper && (
+              <Button variant="line" size="sm" icon={Pipette} disabled={locked} onClick={pick} title="Tomar un color de la pantalla">
+                Cuentagotas
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-ink-soft">Al dibujarlo se propone el color del fondo que lo rodea.</p>
+        </div>
+      )}
 
       <div>
         <p className="text-sm font-medium">Posición y tamaño (pt)</p>

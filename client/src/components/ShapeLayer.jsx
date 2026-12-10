@@ -197,7 +197,7 @@ export default function ShapeLayer({ page, shapes, selected, onSelect, onChange,
             tabIndex={0}
             data-nopan
             data-shape={sh.id}
-            aria-label={`Rectángulo de fondo ${sh.color}. Arrastra para moverlo; flechas: 1 pt, Mayús+flechas: 10 pt.`}
+            aria-label={`${sh.fill === 'original' ? 'Zona con la imagen original' : `Rectángulo de fondo ${sh.color}`}. Arrastra para moverlo; flechas: 1 pt, Mayús+flechas: 10 pt.`}
             title="Rectángulo de fondo: arrastra para moverlo"
             onPointerDown={(e) => editStart(e, sh)}
             onPointerMove={editMove}
@@ -209,7 +209,7 @@ export default function ShapeLayer({ page, shapes, selected, onSelect, onChange,
             style={{
               ...box(r),
               // durante el arrastre se ve el color en la nueva posición (el PDF llega después)
-              background: live?.id === sh.id ? sh.color : 'transparent',
+              background: live?.id === sh.id && sh.fill !== 'original' ? sh.color : 'transparent',
               outline: `${sel ? 2 : 1}px dashed ${sel ? 'var(--color-proof)' : 'rgba(255,255,255,.85)'}`,
               boxShadow: sel ? 'none' : '0 0 0 1px rgba(0,0,0,.35)',
               zIndex: sel ? 5 : 0, // sin seleccionar, debajo de las cajas de texto

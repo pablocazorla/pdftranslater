@@ -101,6 +101,7 @@ export default function JobPage() {
   const [showBoxes, setShowBoxes] = useState(true);
   const [actionErr, setActionErr] = useState('');
   const [drawing, setDrawing] = useState(false); // dibujando un rectángulo de fondo
+  const [drawFill, setDrawFill] = useState('color'); // relleno de los rectángulos nuevos
   const [selectedShape, setSelectedShape] = useState(null);
 
   const { data: job, error } = useQuery({ queryKey: ['job', id], queryFn: () => loadJob(id) });
@@ -333,7 +334,7 @@ export default function JobPage() {
     (rect, color) => {
       setDrawing(false);
       saveChain.current = saveChain.current
-        .then(() => saveShape(id, { page: pageInfo.index, rect, color }))
+        .then(() => saveShape(id, { page: pageInfo.index, rect, color, fill: drawFill }))
         .then((saved) => {
           setShapesLocal((list) => [...list.filter((x) => x.id !== saved.id), saved]);
           setSelected(null);
@@ -343,7 +344,7 @@ export default function JobPage() {
         })
         .catch((e) => setActionErr(e.message));
     },
-    [setShapesLocal, qc, id, pageInfo],
+    [setShapesLocal, qc, id, pageInfo, drawFill],
   );
   const removeShape = useCallback(
     (sid) => {
@@ -539,9 +540,30 @@ export default function JobPage() {
               </Button>
             </div>
             {drawing && (
-              <p className="border-b border-white/10 bg-white/5 px-5 py-2 text-sm text-white/90" role="status">
-                Arrastra sobre la página traducida para dibujar el rectángulo. Se propone el color del fondo que lo rodea. Esc para salir.
-              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/10 bg-white/5 px-5 py-2 text-sm text-white/90">
+                <div role="radiogroup" aria-label="Relleno del rectángulo" className="flex overflow-hidden rounded-[3px] border border-white/25">
+                  {[
+                    ['color', 'Color'],
+                    ['original', 'Imagen original'],
+                  ].map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={drawFill === v}
+                      onClick={() => setDrawFill(v)}
+                      className={`px-3 py-1 text-xs ${drawFill === v ? 'bg-white text-ink' : 'text-white/85 hover:bg-white/10'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p role="status">
+                  {drawFill === 'original'
+                    ? 'Arrastra sobre la página traducida: en esa zona se verá la página original, detrás de los textos. Esc para salir.'
+                    : 'Arrastra sobre la página traducida para dibujar el rectángulo. Se propone el color del fondo que lo rodea. Esc para salir.'}
+                </p>
+              </div>
             )}
             <div className="flex min-h-0 flex-1">
               <nav className="scroll-thin hidden w-28 shrink-0 space-y-4 overflow-y-auto border-r border-white/10 px-4 py-5 md:block" aria-label="Páginas">
@@ -615,7 +637,7 @@ export default function JobPage() {
                           className="flex items-center gap-1.5 rounded-[3px] border border-rule px-2 py-1 hover:border-ink"
                           aria-label={`Editar rectángulo ${i + 1}`}
                         >
-                          <span className="inline-block size-3 rounded-[2px] border border-ink/20" style={{ background: sh.color }} aria-hidden />
+                          <span className="inline-block size-3 rounded-[2px] border border-ink/20" style={{ background: sh.fill === 'original' ? 'repeating-linear-gradient(45deg, #888 0 2px, #fff 2px 4px)' : sh.color }} aria-hidden />
                           {i + 1}
                         </button>
                       ))}

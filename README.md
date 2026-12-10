@@ -146,6 +146,7 @@ Para tapar algo que no quieres ver detrás de un texto (un adorno, restos de la 
 
 - Pulsa **Rectángulo** en la barra del visor y arrastra sobre la página traducida. Se propone el color del fondo que lo rodea; se cambia en el panel (con selector de color o cuentagotas).
 - Se mueve arrastrándolo o con las flechas, se redimensiona con sus tiradores o escribiendo posición y tamaño, y se elimina desde su panel o con Supr.
+- Con el relleno **Imagen original**, en esa zona se ve la página original en lugar de un color. Sirve para recuperar un dibujo que el OCR tomó por texto: dibuja el rectángulo sobre esa zona y elimina el texto que sobra. El relleno se elige al dibujar (en la barra que aparece) o después, en el panel.
 - Siempre queda detrás de los textos. Si tapa un texto que se deja como está (un número, un nombre), ese texto se vuelve a escribir encima con la fuente sustituta.
 - Se guardan con las traducciones del trabajo y la página se vuelve a maquetar sola.
 
