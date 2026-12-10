@@ -384,6 +384,37 @@ export async function getUnits(id, page = null) {
       });
     }
   }
+  // copias hechas a mano («Duplicar»): se muestran como un texto más de su página
+  const byId = new Map(ir.pages.flatMap((p) => p.units.map((u) => [u.id, u])));
+  for (const c of tr.clones || []) {
+    const u = byId.get(c.of);
+    if (!u || (page && c.page !== page)) continue;
+    const t = tr.units?.[c.id];
+    const r = rep.units?.[c.id];
+    units.push({
+      id: c.id,
+      page: c.page,
+      kind: u.kind,
+      translate: true,
+      clone: true,
+      cloneOf: c.of,
+      reasonKeep: null,
+      bbox: u.bbox,
+      outBbox: r?.out_bbox || null,
+      source: u.source_text,
+      plain: u.plain_text,
+      text: t?.text || null,
+      status: t?.status ?? null,
+      deleted: false,
+      ocr: null,
+      notes: [],
+      previous: t?.previous || null,
+      override: tr.overrides?.[c.id] || null,
+      style: { size: u.style.size, align: u.style.align, color: u.style.color, font: u.style.font, role: u.style.role, bold: u.style.bold, italic: u.style.italic, weight: u.style.weight },
+      fit: r ? { status: r.status, fontScale: r.font_scale, lines: r.lines, needsShorten: r.needs_shorten, targetChars: r.target_chars, warnings: r.warnings || [], offset: r.offset || [0, 0] } : null,
+      issues: issuesByUnit[c.id] || [],
+    });
+  }
   const shapes = (tr.shapes || []).filter((sh) => !page || sh.page === page);
   return { pages: ir.pages.map((p) => ({ index: p.index, width: p.width, height: p.height })), units, shapes };
 }
@@ -458,12 +489,40 @@ export async function patchUnit(id, uid, b = {}) {
   // Se puede editar mientras se maqueta o verifica; no mientras se analiza
   if (['queued', 'analyzing'].includes(job.status)) throw new Error('El PDF se está analizando; espera a que termine');
   const ir = await readJson(id, 'ir.json');
-  const unit = ir?.pages.flatMap((p) => p.units).find((u) => u.id === uid);
+  const all = ir?.pages.flatMap((p) => p.units) || [];
+  let unit = all.find((u) => u.id === uid);
+  let clone = null;
+  if (!unit) {
+    // una copia hecha a mano: sus datos de partida son los del texto que copia
+    clone = ((await readJson(id, 'translations.json'))?.clones || []).find((c) => c.id === uid);
+    unit = clone && all.find((u) => u.id === clone.of);
+  }
   if (!unit) throw new Error('Texto no encontrado');
+  let pagesTouched = null;
   await withLock(`tr:${id}`, async () => {
     const doc = (await readJson(id, 'translations.json')) || { units: {}, overrides: {} };
     doc.units ||= {};
     doc.overrides ||= {};
+    if (clone && b.delete === true) {
+      // eliminar una copia la quita del todo (el original no se toca)
+      const c = (doc.clones || []).find((x) => x.id === uid);
+      doc.clones = (doc.clones || []).filter((x) => x.id !== uid);
+      delete doc.units[uid];
+      delete doc.overrides[uid];
+      pagesTouched = c ? [c.page] : [];
+      await writeJson(id, 'translations.json', doc);
+      return;
+    }
+    if (clone && b.page !== undefined) {
+      // llevar la copia a otra página (mismas coordenadas)
+      const n = Number(b.page);
+      if (!Number.isInteger(n) || n < 1 || n > ir.pages.length) throw new Error('Página no válida');
+      const c = (doc.clones || []).find((x) => x.id === uid);
+      if (c && c.page !== n) {
+        pagesTouched = [c.page, n];
+        c.page = n;
+      }
+    }
     const cur = doc.units[uid] || {};
     if (typeof b.text === 'string') doc.units[uid] = { ...cur, text: b.text, status: 'edited', previous: cur.text ?? null };
     if (b.keep === true) doc.units[uid] = { ...doc.units[uid], text: unit.source_text, status: 'keep' };
@@ -506,9 +565,51 @@ export async function patchUnit(id, uid, b = {}) {
     if (b.restore === true && cur.previous) doc.units[uid] = { ...cur, text: cur.previous, previous: cur.text, status: 'edited' };
     await writeJson(id, 'translations.json', doc);
   });
-  if (job.renderedAt && b.autoRender !== false) scheduleRender(id, [unit.page]);
+  const pages = pagesTouched || [clone ? clone.page : unit.page];
+  if (job.renderedAt && b.autoRender !== false) scheduleRender(id, pages);
   else await updateJob(id, (j) => void (j.dirty = true));
-  return (await getUnits(id, unit.page)).units.find((u) => u.id === uid);
+  return (await getUnits(id)).units.find((u) => u.id === uid);
+}
+
+/**
+ * Duplica un texto: crea una copia con el mismo texto y ajustes, un poco desplazada, para
+ * moverla a otro lugar (o a otra página). El original no cambia. Devuelve la copia.
+ */
+export async function duplicateUnit(id, uid) {
+  const job = await mustJob(id);
+  if (['queued', 'analyzing'].includes(job.status)) throw new Error('El PDF se está analizando; espera a que termine');
+  const ir = await readJson(id, 'ir.json');
+  const all = ir?.pages.flatMap((p) => p.units) || [];
+  let newId = null;
+  let pageNo = null;
+  await withLock(`tr:${id}`, async () => {
+    const doc = (await readJson(id, 'translations.json')) || { units: {}, overrides: {} };
+    doc.units ||= {};
+    doc.overrides ||= {};
+    doc.clones ||= [];
+    const fromClone = doc.clones.find((c) => c.id === uid);
+    const base = all.find((u) => u.id === (fromClone ? fromClone.of : uid));
+    if (!base) throw new Error('Texto no encontrado');
+    if (base.kind === 'path') throw new Error('Los textos curvos no se pueden duplicar');
+    pageNo = fromClone ? fromClone.page : base.page;
+    const used = new Set([...all.map((u) => u.id), ...doc.clones.map((c) => c.id)]);
+    let n = doc.clones.length + 1;
+    while (used.has(`p${pageNo}-c${n}`)) n += 1;
+    newId = `p${pageNo}-c${n}`;
+    const t = doc.units[uid] || {};
+    const text = t.status !== 'keep' && t.text ? t.text : base.source_text;
+    const ov = { ...(doc.overrides[uid] || {}) };
+    // la copia aparece algo más abajo y a la derecha, para distinguirla del original
+    ov.dx = Math.round(((ov.dx || 0) + 12) * 10) / 10;
+    ov.dy = Math.round(((ov.dy || 0) + 12) * 10) / 10;
+    doc.clones.push({ id: newId, of: base.id, page: pageNo });
+    doc.units[newId] = { text, status: 'edited' };
+    doc.overrides[newId] = ov;
+    await writeJson(id, 'translations.json', doc);
+  });
+  if (job.renderedAt) scheduleRender(id, [pageNo]);
+  else await updateJob(id, (j) => void (j.dirty = true));
+  return (await getUnits(id, pageNo)).units.find((u) => u.id === newId);
 }
 
 /** Mide cómo cabe un texto en su caja (para la edición manual, sin generar el PDF). */

@@ -97,6 +97,15 @@ await page.mouse.up();
 await settle();
 const hgt = Number(await page.getByLabel('Alto (pt)').inputValue());
 if (!(hgt > 20 && hgt < 400)) throw new Error(`Alto inesperado tras arrastrar: ${hgt}`);
+// duplicar: la copia queda seleccionada (con su propio botón para eliminarla) y aparece en la lista
+await page.getByRole('button', { name: 'Duplicar' }).click();
+await page.getByRole('button', { name: 'Eliminar copia' }).waitFor();
+await page.locator('[data-unit="p4-c1"]').waitFor();
+await settle();
+await page.getByRole('button', { name: 'Eliminar copia' }).click();
+await page.locator('[data-unit="p4-c1"]').waitFor({ state: 'detached' });
+await settle();
+await page.locator('[data-unit="p4-u03"] > button').click();
 await page.getByLabel('Color del texto').fill('#d0021b');
 await settle();
 await page.locator('[data-unit="p4-u05"] > button').click();

@@ -649,8 +649,13 @@ export default function JobPage() {
                       jobId={id}
                       units={pageUnits}
                       allUnits={unitsData?.units}
+                      pageCount={pages.length}
                       selected={selected}
                       onSelect={setSelected}
+                      onOpen={(n, uid) => {
+                        refreshUnits();
+                        goPage(n, uid);
+                      }}
                       locked={locked}
                       onChanged={refreshUnits}
                       onNext={nextPending}

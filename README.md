@@ -34,6 +34,7 @@ La primera vez que se abre, el navegador descarga el motor PDF (unos 22 MB) y lo
    - **mueve un texto**: selecciónalo y arrástralo sobre la página traducida (Mayús: solo horizontal o vertical), o usa las flechas (1 pt; Mayús: 10 pt; Alt: 0,5 pt). «Restablecer» lo devuelve a su sitio;
    - **cambia el ancho de la caja** arrastrando el tirador de su borde en la página traducida, o escribiéndolo en «Ancho (pt)»;
    - **cambia el alto de la caja** con el tirador de su borde inferior, o en «Alto (pt)». La caja queda anclada arriba y, si el texto no cabe, se reduce la letra;
+   - **duplica un texto** con «Duplicar»: la copia, con la misma traducción y ajustes, aparece algo desplazada y seleccionada para llevarla a otro lugar (también a otra página, desde su panel). El original no cambia; «Eliminar copia» la quita. Las copias no entran en el JSON de traducción;
    - en **Estilo**, cambia el **color** o la **fuente** del texto: cada fuente muestra el propio texto escrito con ella y si cabe en su caja, antes de aplicarla;
    - **elimina un texto** («Eliminar texto»): desaparece del PDF traducido junto con sus íconos; «Restaurar texto» lo recupera;
    - cada cambio vuelve a maquetar su página automáticamente;

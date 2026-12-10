@@ -242,3 +242,37 @@ def test_render_box_height_override(job):
     assert hb["bbox"] == [100, 50, 200, 90]
     assert hb["layout"]["max_grow"] == {"left": 5, "right": 5, "up": 0, "down": 0}
     (job / "translations.json").unlink()
+
+
+def test_render_clone_units(job):
+    """Copias de textos («Duplicar»): no borran el original, se escriben con su propio texto
+    y ajustes (también en otra página) y llevan consigo los íconos en línea."""
+    import json as _json
+
+    ir = _json.loads((job / "ir.json").read_text())
+    src = next(u for u in ir["pages"][1]["units"] if u["id"] == "p2-u02")  # «⟦a1⟧ 2-5 players»
+    tr = {
+        "units": {
+            "p2-c1": {"text": "⟦a1⟧ 2-5 jugadores (copia)", "status": "edited"},
+            "p3-c2": {"text": "Copia en otra página", "status": "edited"},
+        },
+        "overrides": {"p2-c1": {"dy": 40}, "p3-c2": {"dx": 10}},
+        "clones": [
+            {"id": "p2-c1", "of": "p2-u02", "page": 2},
+            {"id": "p3-c2", "of": "p2-u02", "page": 3},
+            {"id": "p9-c9", "of": "no-existe", "page": 2},  # se ignora
+        ],
+    }
+    (job / "translations.json").write_text(_json.dumps(tr), encoding="utf-8")
+    rep = render(job)["units"]
+    assert rep["p2-c1"]["status"] in ("ok", "tight", "shrunk")
+    assert rep["p2-c1"]["out_bbox"][1] > src["bbox"][1] + 30  # desplazada hacia abajo
+    assert "p3-c2" in rep and "p9-c9" not in rep
+    out = pymupdf.open(job / "out.pdf")
+    assert "players" in out[1].get_text()  # el original sigue (no se tradujo)
+    flat = lambda pg: " ".join(pg.get_text().split())
+    assert "jugadores" in flat(out[1]) and "(copia)" in flat(out[1])
+    assert "Copia en otra" in flat(out[2])
+    q = run_qa(job, ocr=False)
+    assert q["summary"]["art_diff_ratio"] < 0.002
+    (job / "translations.json").unlink()

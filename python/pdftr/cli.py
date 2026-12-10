@@ -58,7 +58,10 @@ def cmd_fit(a):
     from .fonts import FontMap
     from .layout import FontSet, apply_height, apply_width, fit
     job = Path(a.job)
+    from .render import clone_units
     ir = json.loads((job / "ir.json").read_text(encoding="utf-8"))
+    trp = job / "translations.json"
+    clones = clone_units(ir, json.loads(trp.read_text(encoding="utf-8")) if trp.exists() else {})
     req = json.loads(sys.stdin.read() or "{}")
     fm = FontMap()
     out = {}
@@ -66,6 +69,12 @@ def cmd_fit(a):
         uid = item.get("id")
         page = next((p for p in ir["pages"] for u in p["units"] if u["id"] == uid), None)
         unit = next((u for u in page["units"] if u["id"] == uid), None) if page else None
+        if unit is None:  # una copia hecha a mano
+            for pno, us in clones.items():
+                unit = next((u for u in us if u["id"] == uid), None)
+                if unit:
+                    page = ir["pages"][pno - 1]
+                    break
         if unit is None or unit.get("kind") == "path":
             out[uid] = None
             continue
@@ -78,6 +87,7 @@ def cmd_fit(a):
         fs = FontSet(fm, ov.get("font") or st["font"], st.get("weight", "regular"), st["italic"], role=ov.get("role"))
         atoms = {x["id"]: x for x in page.get("atoms", [])}
         aw = {aid.split("-")[-1]: badge_width(atoms[aid]) for aid in unit.get("atoms", []) if aid in atoms}
+        aw.update({m.split("-")[-1]: badge_width(x) for m, x in (unit.get("clone_atoms") or {}).items()})
         k = 1.0 if ov.get("size") else 1 + (ir.get("font_metrics", {}).get(st["font"], 1.0) - 1) * 0.5
         text = item.get("text") or unit["source_text"]
         _, rep = fit(apply_height(apply_width(dict(unit, style=st), ov.get("width")), ov.get("height")), text, fs, k, aw)

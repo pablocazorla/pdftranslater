@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardCopy, Languages, Move, Palette, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react';
-import { fitUnit, getFontMap, patchUnit } from '../api/client.js';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardCopy, Copy, Languages, Move, Palette, RotateCcw, SkipForward, Trash2, Undo2 } from 'lucide-react';
+import { duplicateUnit, fitUnit, getFontMap, patchUnit } from '../api/client.js';
 import { FIT, KEEP_REASON, UNIT_STATUS } from '../lib/format.js';
 import FontPicker from './FontPicker.jsx';
 import { Alert, Button, Dot, inputCls } from './ui.jsx';
@@ -135,7 +135,7 @@ function FitLine({ fit, loading, size }) {
   );
 }
 
-function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMove }) {
+function UnitEditor({ jobId, unit, pageCount, locked, onChanged, onNext, onMove, onResetMove, onOpen }) {
   const [text, setText] = useState(visible(unit.text));
   const [size, setSize] = useState(unit.override?.size || '');
   const [width, setWidth] = useState(unit.override?.width || '');
@@ -194,6 +194,28 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
     if (ok && andNext) onNext(unit.id);
   };
 
+  // Duplicar: la copia aparece algo desplazada y queda seleccionada para moverla
+  const duplicate = async () => {
+    setSaving(true);
+    setErr('');
+    try {
+      const copy = await duplicateUnit(jobId, unit.id);
+      onChanged();
+      if (copy) onOpen(copy.page, copy.id);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const [pageTo, setPageTo] = useState(String(unit.page));
+  useEffect(() => setPageTo(String(unit.page)), [unit.id, unit.page]);
+  const moveToPage = async () => {
+    const n = Number(pageTo);
+    if (!Number.isInteger(n) || n === unit.page) return;
+    if (await patch({ page: n })) onOpen(n, unit.id);
+  };
+
   /** Inserta texto en la posición del cursor. */
   const insert = (s) => {
     const el = ref.current;
@@ -223,7 +245,8 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
     <div className="space-y-3 border-t border-rule bg-sheet p-4">
       <div>
         <p className="mb-1 text-xs text-ink-soft">
-          Original{unit.ocr ? ` · leído con OCR (confianza ${Math.round(unit.ocr.conf)} %)` : ''}
+          {unit.clone ? 'Copia de este texto original' : 'Original'}
+          {unit.ocr ? ` · leído con OCR (confianza ${Math.round(unit.ocr.conf)} %)` : ''}
         </p>
         <p className="text-sm leading-snug text-ink select-text">{readable(unit.source)}</p>
         {unit.ocr?.missed && (
@@ -391,12 +414,40 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
             preview={{ text: stored(text), override: { size: size ? Number(size) : null, width: width ? Number(width) : null, height: height ? Number(height) : null } }}
           />
           <p className="text-xs text-ink-soft">También puedes arrastrar la caja seleccionada sobre la página traducida, o moverla con las flechas del teclado. Ctrl+Enter guarda y pasa al siguiente pendiente. Al guardar, la página se vuelve a maquetar sola con el tamaño adecuado.</p>
+          {unit.clone && (
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-xs text-ink-soft">
+                Página de la copia
+                <input
+                  type="number"
+                  min="1"
+                  max={pageCount}
+                  step="1"
+                  value={pageTo}
+                  disabled={locked}
+                  onChange={(e) => setPageTo(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && moveToPage()}
+                  className={`${inputCls} mt-1 block h-9 w-20 py-0`}
+                />
+              </label>
+              <Button size="sm" variant="line" disabled={locked || saving || Number(pageTo) === unit.page} onClick={moveToPage}>
+                Llevar a esa página
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 border-t border-rule pt-3">
-            <Button size="sm" variant="ghost" icon={RotateCcw} disabled={locked || saving} onClick={() => patch({ keep: true })}>
-              Dejar en inglés
-            </Button>
+            {unit.kind !== 'path' && (
+              <Button size="sm" variant="line" icon={Copy} disabled={locked || saving} onClick={duplicate} title="Crea una copia de este texto, con su traducción y ajustes, para ponerla en otro lugar">
+                Duplicar
+              </Button>
+            )}
+            {!unit.clone && (
+              <Button size="sm" variant="ghost" icon={RotateCcw} disabled={locked || saving} onClick={() => patch({ keep: true })}>
+                Dejar en inglés
+              </Button>
+            )}
             <Button size="sm" variant="danger" icon={Trash2} disabled={locked || saving} onClick={() => patch({ delete: true })}>
-              Eliminar texto
+              {unit.clone ? 'Eliminar copia' : 'Eliminar texto'}
             </Button>
           </div>
         </>
@@ -427,7 +478,7 @@ function UnitEditor({ jobId, unit, locked, onChanged, onNext, onMove, onResetMov
   );
 }
 
-export default function UnitPanel({ jobId, units, allUnits, selected, onSelect, locked, onChanged, onNext, onMove, onResetMove }) {
+export default function UnitPanel({ jobId, units, allUnits, pageCount, selected, onSelect, locked, onChanged, onNext, onMove, onResetMove, onOpen }) {
   const listRef = useRef(null);
   const [onlyPending, setOnlyPending] = useState(false);
   useEffect(() => {
@@ -435,7 +486,7 @@ export default function UnitPanel({ jobId, units, allUnits, selected, onSelect, 
     listRef.current?.querySelector(`[data-unit="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   const totals = useMemo(() => {
-    const tr = (allUnits || units).filter((u) => u.translate);
+    const tr = (allUnits || units).filter((u) => u.translate && !u.clone); // las copias no cuentan
     return { total: tr.length, done: tr.filter((u) => !isPending(u)).length };
   }, [allUnits, units]);
   const tr = units.filter((u) => u.translate && (!onlyPending || isPending(u) || u.id === selected));
@@ -470,6 +521,8 @@ export default function UnitPanel({ jobId, units, allUnits, selected, onSelect, 
             <span className="mt-0.5 block text-xs text-ink-soft">
               {u.deleted
                 ? UNIT_STATUS.deleted
+                : u.clone
+                ? 'Copia'
                 : u.translate
                 ? pending
                   ? 'Pendiente de traducir'
@@ -478,7 +531,19 @@ export default function UnitPanel({ jobId, units, allUnits, selected, onSelect, 
             </span>
           </span>
         </button>
-        {sel && <UnitEditor jobId={jobId} unit={u} locked={locked} onChanged={onChanged} onNext={onNext} onMove={onMove} onResetMove={onResetMove} />}
+        {sel && (
+          <UnitEditor
+            jobId={jobId}
+            unit={u}
+            pageCount={pageCount}
+            locked={locked}
+            onChanged={onChanged}
+            onNext={onNext}
+            onMove={onMove}
+            onResetMove={onResetMove}
+            onOpen={onOpen || ((_, uid) => onSelect(uid))}
+          />
+        )}
       </li>
     );
   };

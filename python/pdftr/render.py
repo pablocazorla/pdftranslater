@@ -1,4 +1,5 @@
 """Etapa 3: recomposición del PDF con el texto traducido."""
+import copy
 import json
 import re
 import time
@@ -55,6 +56,33 @@ def page_shapes(tr_doc):
     return out
 
 
+def clone_units(ir, tr_doc):
+    """Copias de textos hechas a mano («Duplicar»), por página: {página: [unidad]}.
+
+    Una copia es la unidad original con otro id: no borra nada del PDF (el original sigue
+    en su sitio) y se escribe con su propio texto y ajustes. Lleva consigo los elementos
+    en línea (íconos) del original, que se dibujan como copias."""
+    by_id = {u["id"]: (p, u) for p in ir["pages"] for u in p["units"]}
+    out = {}
+    for c in (tr_doc or {}).get("clones") or []:
+        src = by_id.get(c.get("of"))
+        try:
+            pno = int(c.get("page"))
+        except (TypeError, ValueError):
+            continue
+        if not src or not c.get("id") or not 1 <= pno <= len(ir["pages"]) or src[1].get("kind") == "path":
+            continue
+        sp, su = src
+        u = copy.deepcopy(su)
+        atoms = {a["id"]: a for a in sp.get("atoms", [])}
+        u.update(id=c["id"], clone_of=su["id"], translate=True, reason_keep=None, redact_rects=[], atoms=[],
+                 clone_atoms={aid.split("-", 1)[1]: copy.deepcopy(atoms[aid]) for aid in su.get("atoms", []) if aid in atoms})
+        u.pop("vector_redact", None)
+        u.pop("raster_erase", None)
+        out.setdefault(pno, []).append(u)
+    return out
+
+
 def unit_text(unit, translations):
     """Texto a componer: la traducción si existe; si no, el original (aún sin traducir)."""
     t = (translations or {}).get(unit["id"])
@@ -87,6 +115,7 @@ def render(job_dir, fm=None, out_name="out.pdf"):
     translations = tr_doc.get("units", {})
     overrides = tr_doc.get("overrides", {})
     shapes = page_shapes(tr_doc)
+    clones = clone_units(ir, tr_doc)
     fm = fm or FontMap()
     doc = open_pdf(job / "input.pdf")
     src = None  # copia intacta del original (para los rectángulos que lo recuperan)
@@ -101,6 +130,8 @@ def render(job_dir, fm=None, out_name="out.pdf"):
         if page.rotation:
             page.remove_rotation()
         units = [u for u in pinfo["units"] if effective_translate(u, translations)]
+        # copias hechas a mano: no borran nada, solo se escriben
+        units += [u for u in clones.get(pno, []) if not (translations.get(u["id"]) or {}).get("deleted")]
         # rectángulos de fondo: van detrás de todos los textos. Los de color tapan lo que hay
         # debajo; los de «original» muestran ahí la página original (recuperan el dibujo que
         # el OCR tomó por texto). Los textos que se dejan como están y quedarían tapados por
@@ -194,6 +225,8 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                 a = atoms.get(aid)
                 if a:
                     aw[aid.split("-")[-1]] = badge_width(a)
+            for marker, a in (u.get("clone_atoms") or {}).items():
+                aw[marker.split("-")[-1]] = badge_width(a)
             # corrección de métrica a media fuerza (evita deformar la altura de la letra)
             k = 1.0 if ov.get("size") else 1 + (metrics.get(st["font"], 1.0) - 1) * 0.5
             lay, rep = fit(uu, text, fs, k, aw)
@@ -224,6 +257,17 @@ def render(job_dir, fm=None, out_name="out.pdf"):
                             tw.append((x, ln["y"]), txt, font=font, fontsize=lay.size)
                 for marker, ax, _ in ln["atoms"]:
                     aid = f"p{pno}-{marker}"
+                    if u.get("clone_atoms"):  # copia: los íconos del original se dibujan otra vez
+                        a = u["clone_atoms"].get(marker)
+                        if a:
+                            try:
+                                if a["type"] == "badge":
+                                    draw_badge(page, a, ax, ln["y"], badge_line_baseline(u, a), fm, oc, ofonts, raw)
+                                else:
+                                    draw_glyph(page, a, ax, ln["y"], badge_line_baseline(u, a), fm, ofonts, oc, raw)
+                            except Exception as e:
+                                warning(f"Elemento inline {marker} de la copia {u['id']} no dibujado: {e}")
+                        continue
                     a = atoms.get(aid)
                     if a and aid not in placed and any(m["id"] == aid for m in moving):
                         try:

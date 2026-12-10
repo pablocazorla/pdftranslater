@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pymupdf
 
-from .render import page_shapes
+from .render import clone_units, page_shapes
 from .layout import strip_markup
 from .progress import progress, warning
 
@@ -134,6 +134,7 @@ def run_qa(job_dir, ocr=True):
     tr_doc = json.loads(trp.read_text(encoding="utf-8")) if trp.exists() else {}
     tr = tr_doc.get("units", {})
     shapes = page_shapes(tr_doc)
+    clones = clone_units(ir, tr_doc)
     src = pymupdf.open(job / "input.pdf")
     out = pymupdf.open(job / "out.pdf")
     result = {"pages": [], "issues": [], "summary": {}}
@@ -163,6 +164,11 @@ def run_qa(job_dir, ocr=True):
                 at = next((x for x in p.get("atoms", []) if x["id"] == aid), None)
                 if at:
                     rects.append(at.get("shape", {}).get("rect") or at["bbox"])
+        # copias de textos hechas a mano: donde se escribieron también es un cambio buscado
+        for cu in clones.get(pno, []):
+            r = rep["units"].get(cu["id"]) or {}
+            if r.get("out_bbox"):
+                rects.append(r["out_bbox"])
         # rectángulos de fondo puestos a mano: son cambios buscados
         rects += [list(sh["rect"]) for sh in shapes.get(pno, [])]
         nd, outside, pbox = art_diff(a, b, _mask_rects(a, rects, QA_DPI / 72))
