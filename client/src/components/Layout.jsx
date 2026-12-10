@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router-dom';
+import HelpDialog from './HelpDialog.jsx';
 
 export default function Layout() {
   return (
@@ -14,6 +15,9 @@ export default function Layout() {
             PDF Translater
           </Link>
           <span className="hidden text-sm text-ink-soft sm:inline">Reglamentos traducidos con su maquetación original</span>
+          <div className="ml-auto">
+            <HelpDialog />
+          </div>
         </div>
       </header>
       <main className="flex-1">
