@@ -160,6 +160,13 @@ function UnitEditor({ jobId, unit, pageCount, locked, onChanged, onNext, onMove,
     String(width || '') !== String(unit.override?.width || '') ||
     String(height || '') !== String(unit.override?.height || '');
   const { fit, loading } = useLiveFit(jobId, unit.id, text, size, width, height, unit.override?.role, unit.translate && !unit.deleted && unit.kind !== 'path');
+  // tamaño que se aplica en automático: el de la medición en vivo o, si no hay, el del
+  // último maquetado (o el original, si aún no se maquetó)
+  const autoSize = (() => {
+    if (fit?.size) return fit.size;
+    const base = unit.style.size;
+    return unit.fit?.fontScale ? base * unit.fit.fontScale : base;
+  })();
   const boxWidth = Math.round((unit.bbox[2] - unit.bbox[0]) * 2) / 2;
   const boxHeight = Math.round((unit.bbox[3] - unit.bbox[1]) * 2) / 2;
   const srcMarkers = markersOf(unit.source);
@@ -319,15 +326,15 @@ function UnitEditor({ jobId, unit, pageCount, locked, onChanged, onNext, onMove,
           )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-xs text-ink-soft">
-              Tamaño (pt)
+              Tamaño (pt){!size && <span className="ml-1 text-ink-soft/80">· auto</span>}
               <input
                 type="number"
                 min="3"
                 max="99"
                 step="0.5"
                 value={size}
-                placeholder="auto"
-                title={`Vacío: tamaño automático (el original es de ${unit.style.size} pt)`}
+                placeholder={autoSize ? fmtPt(autoSize) : 'auto'}
+                title={`Vacío: tamaño automático${autoSize ? `, ahora ${fmtPt(autoSize)} pt` : ''} (el original es de ${fmtPt(unit.style.size)} pt). Escribe un número para fijarlo.`}
                 onChange={(e) => setSize(e.target.value)}
                 className={`${inputCls} mt-1 block h-9 w-24 py-0`}
               />
